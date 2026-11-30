@@ -260,6 +260,8 @@
     }
     @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
   </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./supabase-guru.js"></script>
 </head>
 <body>
 
@@ -489,12 +491,11 @@
     // --------------------------------------------------------
     // KAWALAN AKSES & MAKLUMAT SESI PENGGUNA
     // --------------------------------------------------------
-    const rawSession = sessionStorage.getItem("semanes_user");
-    if (!rawSession) {
+    const activeUser = SemanesAuth.getUser() || {};
+    if (!SemanesAuth.getToken()) {
       window.location.href = "./login.html";
     }
-
-    const activeUser = JSON.parse(rawSession || "{}");
+    SemanesAuth.verify(false, "./login.html");
 
     const namaGuru = activeUser.nama || activeUser.Nama || activeUser.NAMA || "Guru SK Mantin";
     const perananGuru = activeUser.peranan || activeUser.Peranan || activeUser.PERANAN || "Guru";
@@ -527,8 +528,7 @@
     }
 
     function handleLogout() {
-      sessionStorage.removeItem("semanes_user");
-      window.location.href = "./login.html";
+      SemanesAuth.logout("./login.html");
     }
 
     function formatIconUrl(url) {
@@ -593,6 +593,12 @@
         const freshData = await response.json();
 
         if (freshData.success || !freshData.error) {
+          try {
+            const guruNames = await SemanesGuru.getGuruNames();
+            if (guruNames.length > 0) {
+              freshData.dropdown = Object.assign({}, freshData.dropdown || {}, { guru: guruNames });
+            }
+          } catch (e) { console.warn("Sandaran senarai guru GAS digunakan:", e); }
           localStorage.setItem(CACHE_KEY_LOCAL, JSON.stringify(freshData));
           renderHomepage(freshData);
         }
