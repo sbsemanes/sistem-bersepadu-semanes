@@ -475,7 +475,7 @@
     }
     .analysis-stats-grid {
       display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 10px;
       margin-bottom: 20px;
     }
@@ -690,23 +690,19 @@
       <div class="analysis-stats-grid">
         <div class="stat-box">
           <div class="stat-num" id="statTotalFiltered">0</div>
-          <div class="stat-lbl">Jumlah Murid Terpilih</div>
+          <div class="stat-lbl">Jumlah Murid</div>
         </div>
         <div class="stat-box">
-          <div class="stat-num" style="color:#0284c7;" id="statTotalIqra">0</div>
+          <div class="stat-num" style="color:#0284c7;" id="statTotalIqra">0 (0%)</div>
           <div class="stat-lbl">Tahap Iqra' (1-6)</div>
         </div>
         <div class="stat-box">
-          <div class="stat-num" style="color:#10b981;" id="statTotalQuran">0</div>
+          <div class="stat-num" style="color:#10b981;" id="statTotalQuran">0 (0%)</div>
           <div class="stat-lbl">Tahap Al-Quran / Khatam</div>
         </div>
         <div class="stat-box">
-          <div class="stat-num" style="color:#f59e0b;" id="statPctQuran">0%</div>
-          <div class="stat-lbl">Kadar Capai Al-Quran</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-num" style="color:#8b5cf6;" id="statPctKhatam">0%</div>
-          <div class="stat-lbl">Kadar Khatam</div>
+          <div class="stat-num" style="color:#8b5cf6;" id="statPctKhatam">0 (0%)</div>
+          <div class="stat-lbl">Khatam</div>
         </div>
       </div>
 
@@ -1058,13 +1054,14 @@
         }
       });
 
-      document.getElementById('statTotalFiltered').innerText = totalFiltered;
-      document.getElementById('statTotalIqra').innerText = totalIqra;
-      document.getElementById('statTotalQuran').innerText = totalQuranKhatam;
-      const pct = totalFiltered > 0 ? Math.round((totalQuranKhatam / totalFiltered) * 100) : 0;
-      document.getElementById('statPctQuran').innerText = `${pct}%`;
+      const pctIqra = totalFiltered > 0 ? Math.round((totalIqra / totalFiltered) * 100) : 0;
+      const pctQuran = totalFiltered > 0 ? Math.round((totalQuranKhatam / totalFiltered) * 100) : 0;
       const pctKhatam = totalFiltered > 0 ? Math.round((totalKhatam / totalFiltered) * 100) : 0;
-      document.getElementById('statPctKhatam').innerText = `${pctKhatam}%`;
+
+      document.getElementById('statTotalFiltered').innerText = totalFiltered;
+      document.getElementById('statTotalIqra').innerText = `${totalIqra} (${pctIqra}%)`;
+      document.getElementById('statTotalQuran').innerText = `${totalQuranKhatam} (${pctQuran}%)`;
+      document.getElementById('statPctKhatam').innerText = `${totalKhatam} (${pctKhatam}%)`;
 
       // Bina / Kemaskini Carta Chart.js
       renderAnalysisCharts(counts);
