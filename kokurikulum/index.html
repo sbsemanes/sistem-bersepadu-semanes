@@ -471,6 +471,8 @@
       z-index: 2000;
     }
   </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../supabase-guru.js"></script>
 </head>
 <body>
 
@@ -1476,11 +1478,12 @@
   <script>
     const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycby1FuFRrtLzVZbmBzJjoeysWlHdFr6wgW1H8M_H3kBMJufEX5zCA918jGEsrPuEirhBfg/exec";
 
-    const activeUser = JSON.parse(sessionStorage.getItem("semanes_user"));
-    if (!activeUser) {
+    const activeUser = SemanesAuth.getUser();
+    if (!activeUser || !SemanesAuth.getToken()) {
       window.location.href = "../login.html";
     } else {
       document.getElementById("navUserNama").innerText = activeUser.nama || "Guru SK Mantin";
+      SemanesAuth.verify(false, "../login.html");
     }
 
     let globalKokoData = null;
@@ -1556,6 +1559,14 @@
         const response = await fetch(APPS_SCRIPT_URL);
         const data = await response.json();
         if (data.success) {
+          try {
+            const [guruNames, guruUnitMapping] = await Promise.all([
+              SemanesGuru.getGuruNames(),
+              SemanesGuru.getGuruUnitMapping()
+            ]);
+            if (guruNames.length > 0) data.guruMaster = guruNames;
+            if (Object.keys(guruUnitMapping).length > 0) data.guruUnitMapping = guruUnitMapping;
+          } catch (e) { console.warn("Sandaran guru GAS (Kokurikulum):", e); }
           globalKokoData = data;
           localStorage.setItem(CACHE_KEY_LOCAL, JSON.stringify(data));
           renderUI(data);
