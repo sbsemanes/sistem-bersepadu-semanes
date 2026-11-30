@@ -23,8 +23,9 @@
     // ==========================================
     // SISTEM KESELAMATAN (AUTH GUARD PANTAS)
     // ==========================================
-    const sessionUserData = sessionStorage.getItem("semanes_user");
-    if (!sessionUserData) {
+    const sessionUserData = sessionStorage.getItem("semanes_user") || localStorage.getItem("semanes_user");
+    const sessionTokenData = sessionStorage.getItem("semanes_token") || localStorage.getItem("semanes_token");
+    if (!sessionUserData || !sessionTokenData) {
       alert("Sila log masuk terlebih dahulu untuk mengakses sistem TRec.");
       window.location.replace("../login.html");
     }
@@ -459,6 +460,19 @@
     }
 
     /* KAD ANALISIS & CARTA */
+    .readonly-banner {
+      background: #fffbeb;
+      border: 1.5px solid #f59e0b;
+      color: #92400e;
+      padding: 11px 16px;
+      border-radius: 14px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      margin-bottom: 18px;
+      display: none;
+      align-items: center;
+      gap: 10px;
+    }
     .analysis-stats-grid {
       display: grid;
       grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -466,9 +480,7 @@
       margin-bottom: 20px;
     }
     @media (max-width: 720px) {
-      .analysis-stats-grid {
-        grid-template-columns: repeat(2, 1fr);
-      }
+      .analysis-stats-grid { grid-template-columns: repeat(2, 1fr); }
     }
     .stat-box {
       background: #f8fafc;
@@ -517,6 +529,8 @@
       z-index: 2000;
     }
   </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../supabase-guru.js"></script>
 </head>
 <body>
 
@@ -535,6 +549,8 @@
       <span class="app-badge">SISTEM TRec PENDIDIKAN ISLAM</span>
       <h1 class="app-title">Rekod Bacaan Tasmik SK Mantin</h1>
     </div>
+
+    <div id="readonlyBanner" class="readonly-banner"><i class="fas fa-eye"></i> <span>Mod Paparan Sahaja: Hanya guru berjawatan <b>Guru Pendidikan Islam</b> dibenarkan mengemaskini rekod tasmik.</span></div>
 
     <!-- PANEL TAPISAN LENGKAP -->
     <div class="filter-card">
@@ -734,6 +750,7 @@
     let currentFilteredStudents = [];
     let dropdownData = {};
     let activeLoggedInTeacher = "";
+    let isUserGPI = false;
     let capturedBase64 = null;
 
     let donutChartInstance = null;
@@ -750,11 +767,18 @@
     function openModal(id) { document.getElementById(id).style.display = 'flex'; }
     function closeModal(id) { document.getElementById(id).style.display = 'none'; }
 
-    window.addEventListener('load', () => {
-      const activeUser = JSON.parse(sessionStorage.getItem("semanes_user"));
+    window.addEventListener('load', async () => {
+      let activeUser = SemanesAuth.getUser();
+      const verified = await SemanesAuth.verify(false, "../login.html");
+      if (verified) activeUser = verified;
       if (activeUser && activeUser.nama) {
         activeLoggedInTeacher = activeUser.nama;
+        isUserGPI = SemanesAuth.isGPI(activeUser);
         document.getElementById('currentTeacherLabel').innerText = activeLoggedInTeacher;
+        if (!isUserGPI) {
+          const banner = document.getElementById('readonlyBanner');
+          if (banner) banner.style.display = 'flex';
+        }
       }
 
       const cachedTime = localStorage.getItem(CLIENT_CACHE_TIME_KEY);
@@ -799,7 +823,14 @@
 
         if (data.success) {
           allStudents = data.murid;
-          dropdownData = data.dropdown;
+          dropdownData = data.dropdown || {};
+          try {
+            const gpiList = await SemanesGuru.getGuruTasmikNames();
+            if (gpiList.length > 0) {
+              dropdownData.guruTasmik = gpiList;
+              data.dropdown = dropdownData;
+            }
+          } catch (gErr) { console.warn("Sandaran senarai guru tasmik GAS:", gErr); }
 
           localStorage.setItem(CLIENT_CACHE_KEY, JSON.stringify(data));
           localStorage.setItem(CLIENT_CACHE_TIME_KEY, Date.now().toString());
@@ -973,9 +1004,7 @@
             </div>
           </div>
 
-          <button class="btn-update" onclick="openUpdateModal(${m.rowIndex})">
-            <i class="fas fa-edit"></i> Kemaskini Tasmik
-          </button>
+          ${isUserGPI ? `<button class="btn-update" onclick="openUpdateModal(${m.rowIndex})"><i class="fas fa-edit"></i> Kemaskini Tasmik</button>` : `<div style="text-align:center; font-size:0.76rem; color:#94a3b8; font-weight:700; padding:8px; background:#f8fafc; border-radius:10px; border:1px solid #e2e8f0;"><i class="fas fa-eye"></i> Mod Paparan Sahaja</div>`}
         `;
         grid.appendChild(card);
       });
@@ -1016,7 +1045,6 @@
         if (!b) {
           counts["Belum Ditentukan"]++;
         } else {
-          // Cari tahap yang sepadan
           const matched = knownLevels.find(k => k.toUpperCase() === b);
           if (matched) {
             counts[matched]++;
@@ -1030,7 +1058,6 @@
         }
       });
 
-      // Kemaskini Kad Statistik
       document.getElementById('statTotalFiltered').innerText = totalFiltered;
       document.getElementById('statTotalIqra').innerText = totalIqra;
       document.getElementById('statTotalQuran').innerText = totalQuranKhatam;
@@ -1158,6 +1185,7 @@
     // BORANG KEMASKINI & KAMERA
     // ========================================================
     function openUpdateModal(rowIndex) {
+      if (!isUserGPI) { showToast("Hanya Guru Pendidikan Islam dibenarkan mengemaskini rekod tasmik.", true); return; }
       const student = allStudents.find(s => s.rowIndex === rowIndex);
       if (!student) return;
 
@@ -1227,6 +1255,7 @@
 
     async function handleFormSubmit(e) {
       e.preventDefault();
+      if (!isUserGPI) { showToast("Akses dinafikan. Hanya Guru Pendidikan Islam dibenarkan.", true); return; }
       const btn = document.getElementById('btnSubmitTasmik');
       const rowIndex = parseInt(document.getElementById('mRowIndex').value);
       const bacaan = document.getElementById('mBacaan').value;
