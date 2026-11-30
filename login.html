@@ -380,31 +380,46 @@
 
   <script>
     // ========================================================
-    // KONFIGURASI SUPABASE (GANTIKAN DENGAN KUNCI ANDA)
+    // KONFIGURASI SUPABASE (LOGIN HASH USERNAME & PASSWORD)
     // ========================================================
-    const SUPABASE_URL = "https://kqazvoakxecweipweeyt.supabase.co";
-    const SUPABASE_ANON_KEY = "sb_publishable_WrkFIV_2YN_gwFGzDmwCZQ_6mzTeCFC";
+    const SUPABASE_URL = "https://sixzuvsudlaqcvcbxfay.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_3XOU28DbsPvHdHJ4fMGq5w_U_9cyFDn";
     const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    window.addEventListener('load', () => {
-      // Semak Remember Me
-      const savedUser = JSON.parse(localStorage.getItem("semanes_remembered_user"));
-      if (savedUser) {
-        document.getElementById("usernameInput").value = savedUser.username || "";
-        document.getElementById("passwordInput").value = savedUser.password || "";
-        document.getElementById("rememberMe").checked = true;
-      }
+    window.addEventListener('load', async () => {
+      // Buang simpanan kata laluan lama (tidak selamat) jika wujud
+      localStorage.removeItem("semanes_remembered_user");
 
-      // Semak jika sesi aktif sudah ada
-      const activeUser = JSON.parse(sessionStorage.getItem("semanes_user"));
-      if (activeUser) {
-        if (activeUser.peranan && activeUser.peranan.toLowerCase() === "admin") {
-          showAdminChoice(activeUser.nama);
-        } else {
-          window.location.href = "./index.html";
+      // Semak sesi token sedia ada (sessionStorage atau localStorage untuk Remember Me)
+      const savedToken = sessionStorage.getItem("semanes_token") || localStorage.getItem("semanes_token");
+      if (savedToken) {
+        try {
+          const { data, error } = await supabaseClient.rpc('semak_sesi', { p_token: savedToken });
+          if (!error && data && data.valid) {
+            sessionStorage.setItem("semanes_token", savedToken);
+            sessionStorage.setItem("semanes_user", JSON.stringify(data.user));
+            if (data.user.peranan && data.user.peranan.toLowerCase() === "admin") {
+              showAdminChoice(data.user.nama);
+            } else {
+              window.location.href = "./index.html";
+            }
+            return;
+          } else {
+            clearAllSessions();
+          }
+        } catch (e) {
+          console.warn("Ralat semakan sesi:", e);
         }
       }
     });
+
+    function clearAllSessions() {
+      sessionStorage.removeItem("semanes_token");
+      sessionStorage.removeItem("semanes_user");
+      localStorage.removeItem("semanes_token");
+      localStorage.removeItem("semanes_user");
+      localStorage.removeItem("semanes_remembered_user");
+    }
 
     function showAdminChoice(namaGuru) {
       document.getElementById("loginFormSection").style.display = "none";
@@ -412,10 +427,17 @@
       document.getElementById("adminUserGreeting").innerText = `Selamat Datang, ${namaGuru}`;
     }
 
-    function resetToLoginForm() {
-      sessionStorage.removeItem("semanes_user");
+    async function resetToLoginForm() {
+      const token = sessionStorage.getItem("semanes_token") || localStorage.getItem("semanes_token");
+      if (token) {
+        try { await supabaseClient.rpc('logout_akaun', { p_token: token }); } catch (e) {}
+      }
+      clearAllSessions();
       document.getElementById("adminChoiceSection").style.display = "none";
       document.getElementById("loginFormSection").style.display = "block";
+      const btn = document.getElementById("btnLogin");
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Log Masuk';
     }
 
     async function handleLoginSubmit(e) {
@@ -432,30 +454,27 @@
       btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Mengesahkan...';
 
       try {
-        // Query terus ke jadual guru Supabase (~100ms - 250ms)
-        const { data: users, error } = await supabaseClient
-          .from('guru')
-          .select('nama, jawatan, username, peranan')
-          .eq('username', u)
-          .eq('password', p);
+        // Semak log masuk melalui RPC Supabase (SHA-256 Username + Bcrypt Password)
+        const { data: result, error } = await supabaseClient.rpc('login_akaun', {
+          p_username: u,
+          p_password: p,
+          p_remember: isRemember
+        });
 
         if (error) throw error;
 
-        if (users && users.length > 0) {
-          const user = users[0];
+        if (result && result.success) {
+          const user = result.user;
 
-          // Simpan format sesi yang sama persis untuk digunakan oleh index.html & TRec
-          sessionStorage.setItem("semanes_user", JSON.stringify({
-            nama: user.nama,
-            jawatan: user.jawatan,
-            username: user.username,
-            peranan: user.peranan
-          }));
+          sessionStorage.setItem("semanes_token", result.token);
+          sessionStorage.setItem("semanes_user", JSON.stringify(user));
 
           if (isRemember) {
-            localStorage.setItem("semanes_remembered_user", JSON.stringify({ username: u, password: p }));
+            localStorage.setItem("semanes_token", result.token);
+            localStorage.setItem("semanes_user", JSON.stringify(user));
           } else {
-            localStorage.removeItem("semanes_remembered_user");
+            localStorage.removeItem("semanes_token");
+            localStorage.removeItem("semanes_user");
           }
 
           if (user.peranan && user.peranan.toLowerCase() === "admin") {
@@ -466,13 +485,13 @@
             alertBox.style.display = "block";
             setTimeout(() => {
               window.location.href = "./index.html";
-            }, 600);
+            }, 500);
           }
         } else {
           btn.disabled = false;
           btn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Log Masuk';
           alertBox.className = "alert-box alert-error";
-          alertBox.innerText = "Username atau Password salah.";
+          alertBox.innerText = (result && result.message) ? result.message : "Username atau Password salah.";
           alertBox.style.display = "block";
         }
       } catch (err) {
