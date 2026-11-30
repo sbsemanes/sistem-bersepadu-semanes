@@ -426,11 +426,11 @@
       <div class="supabase-guru-header">
         <div>
           <span class="header-badge" style="background:rgba(16,185,129,0.18); color:#34d399; margin-bottom:4px;">
-            <i class="fas fa-bolt"></i> SUPABASE (DATA GURU & LOGIN HASH)
+            <i class="fas fa-shield-alt"></i> PENGURUSAN AKAUN & DATA GURU
           </span>
           <h2 style="font-size:1.15rem; font-weight:800; color:#ffffff;">Pengurusan Data Guru SK Mantin</h2>
           <p style="font-size:0.8rem; color:var(--text-muted); margin-top:2px;">
-            Semua maklumat guru (Jawatan, Unit Koko, Peranan, Username & Password Hash) diurus di sini. <b>Data Guru</b> telah dikeluarkan daripada DB Sekolah (Google Sheets) untuk elak kesilapan kemaskini.
+            Semua maklumat guru (Jawatan, Unit Kokurikulum, Peranan & Akses Log Masuk) diuruskan secara berpusat di sini.
           </p>
         </div>
         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -455,7 +455,7 @@
             </tr>
           </thead>
           <tbody id="guruSupaTableBody">
-            <tr><td colspan="7" style="text-align:center; padding:24px; color:var(--text-muted);"><i class="fas fa-spinner fa-spin"></i> Memuatkan data guru dari Supabase...</td></tr>
+            <tr><td colspan="7" style="text-align:center; padding:24px; color:var(--text-muted);"><i class="fas fa-spinner fa-spin"></i> Memuatkan data guru dari pangkalan data...</td></tr>
           </tbody>
         </table>
       </div>
@@ -732,7 +732,7 @@
           tb.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:20px; color:#ef4444;">${(data && data.message) || 'Gagal memuatkan data guru.'}</td></tr>`;
         }
       } catch (err) {
-        tb.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:20px; color:#ef4444;">Ralat Supabase: ${err.message || err}</td></tr>`;
+        tb.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:20px; color:#ef4444;">Ralat pangkalan data: ${err.message || err}</td></tr>`;
       }
     }
 
