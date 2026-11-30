@@ -18,6 +18,7 @@
 
   <!-- Supabase CDN Client -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./supabase-guru.js"></script>
 
   <style>
     :root {
@@ -379,25 +380,15 @@
   </div>
 
   <script>
-    // ========================================================
-    // KONFIGURASI SUPABASE (LOGIN HASH USERNAME & PASSWORD)
-    // ========================================================
-    const SUPABASE_URL = "https://sixzuvsudlaqcvcbxfay.supabase.co";
-    const SUPABASE_ANON_KEY = "sb_publishable_3XOU28DbsPvHdHJ4fMGq5w_U_9cyFDn";
-    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
     window.addEventListener('load', async () => {
-      // Buang simpanan kata laluan lama (tidak selamat) jika wujud
       localStorage.removeItem("semanes_remembered_user");
-
-      // Semak sesi token sedia ada (sessionStorage atau localStorage untuk Remember Me)
-      const savedToken = sessionStorage.getItem("semanes_token") || localStorage.getItem("semanes_token");
-      if (savedToken) {
+      const token = SemanesAuth.getToken();
+      if (token) {
         try {
-          const { data, error } = await supabaseClient.rpc('semak_sesi', { p_token: savedToken });
+          const { data, error } = await window.supabaseClient.rpc('semak_sesi', { p_token: token });
           if (!error && data && data.valid) {
-            sessionStorage.setItem("semanes_token", savedToken);
-            sessionStorage.setItem("semanes_user", JSON.stringify(data.user));
+            const isRem = !!localStorage.getItem("semanes_token");
+            SemanesAuth.saveSession(token, data.user, isRem);
             if (data.user.peranan && data.user.peranan.toLowerCase() === "admin") {
               showAdminChoice(data.user.nama);
             } else {
@@ -405,21 +396,11 @@
             }
             return;
           } else {
-            clearAllSessions();
+            SemanesAuth.clearSession();
           }
-        } catch (e) {
-          console.warn("Ralat semakan sesi:", e);
-        }
+        } catch (e) {}
       }
     });
-
-    function clearAllSessions() {
-      sessionStorage.removeItem("semanes_token");
-      sessionStorage.removeItem("semanes_user");
-      localStorage.removeItem("semanes_token");
-      localStorage.removeItem("semanes_user");
-      localStorage.removeItem("semanes_remembered_user");
-    }
 
     function showAdminChoice(namaGuru) {
       document.getElementById("loginFormSection").style.display = "none";
@@ -428,11 +409,11 @@
     }
 
     async function resetToLoginForm() {
-      const token = sessionStorage.getItem("semanes_token") || localStorage.getItem("semanes_token");
+      const token = SemanesAuth.getToken();
       if (token) {
-        try { await supabaseClient.rpc('logout_akaun', { p_token: token }); } catch (e) {}
+        try { await window.supabaseClient.rpc('logout_akaun', { p_token: token }); } catch (e) {}
       }
-      clearAllSessions();
+      SemanesAuth.clearSession();
       document.getElementById("adminChoiceSection").style.display = "none";
       document.getElementById("loginFormSection").style.display = "block";
       const btn = document.getElementById("btnLogin");
@@ -454,38 +435,16 @@
       btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Mengesahkan...';
 
       try {
-        // Semak log masuk melalui RPC Supabase (SHA-256 Username + Bcrypt Password)
-        const { data: result, error } = await supabaseClient.rpc('login_akaun', {
-          p_username: u,
-          p_password: p,
-          p_remember: isRemember
-        });
-
-        if (error) throw error;
-
+        const result = await SemanesAuth.login(u, p, isRemember);
         if (result && result.success) {
           const user = result.user;
-
-          sessionStorage.setItem("semanes_token", result.token);
-          sessionStorage.setItem("semanes_user", JSON.stringify(user));
-
-          if (isRemember) {
-            localStorage.setItem("semanes_token", result.token);
-            localStorage.setItem("semanes_user", JSON.stringify(user));
-          } else {
-            localStorage.removeItem("semanes_token");
-            localStorage.removeItem("semanes_user");
-          }
-
           if (user.peranan && user.peranan.toLowerCase() === "admin") {
             showAdminChoice(user.nama);
           } else {
             alertBox.className = "alert-box alert-success";
             alertBox.innerText = "Log masuk berjaya! Membuka portal...";
             alertBox.style.display = "block";
-            setTimeout(() => {
-              window.location.href = "./index.html";
-            }, 500);
+            setTimeout(() => { window.location.href = "./index.html"; }, 500);
           }
         } else {
           btn.disabled = false;
