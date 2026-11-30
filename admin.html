@@ -356,7 +356,58 @@
       display: none;
       z-index: 2000;
     }
+  
+    /* SEKSYEN PENGURUSAN AKAUN LOG MASUK (SUPABASE) */
+    .supabase-login-card {
+      background: var(--card-bg);
+      border: 1.5px solid var(--neon-green);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 26px;
+      box-shadow: 0 0 20px rgba(16, 185, 129, 0.14);
+    }
+    .supabase-login-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+    .badge-role-admin {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 20px;
+      background: rgba(56, 189, 248, 0.18);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      font-size: 0.75rem;
+      font-weight: 800;
+    }
+    .badge-role-guru {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 20px;
+      background: rgba(16, 185, 129, 0.18);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      font-size: 0.75rem;
+      font-weight: 800;
+    }
+    .hash-code {
+      font-family: monospace;
+      font-size: 0.78rem;
+      color: #94a3b8;
+      background: #0f172a;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid #334155;
+    }
+
   </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 
@@ -374,6 +425,46 @@
       <span class="header-badge">KONSOL ADMIN</span>
       <h1 class="header-title">Pengurusan Data SeMaNeS</h1>
     </header>
+
+    <!-- SEKSYEN KHAS: PENGURUSAN AKAUN LOG MASUK (SUPABASE - HASH USERNAME & PASSWORD) -->
+    <section class="supabase-login-card">
+      <div class="supabase-login-header">
+        <div>
+          <span class="header-badge" style="background:rgba(16,185,129,0.18); color:#34d399; margin-bottom:4px;">
+            <i class="fas fa-shield-alt"></i> SUPABASE AUTH (HASH)
+          </span>
+          <h2 style="font-size:1.15rem; font-weight:800; color:#ffffff;">Pengurusan Akaun Log Masuk Guru</h2>
+          <p style="font-size:0.8rem; color:var(--text-muted); margin-top:2px;">
+            Tambah, kemaskini dan padam <b>Username</b>, <b>Password</b> dan <b>Peranan</b> sahaja. Jawatan & maklumat lain kekal di modul <b>Data Guru</b> (Google Sheets) di bawah.
+          </p>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <input type="text" id="searchLoginInput" class="search-box" style="width:200px; padding:8px 12px;" placeholder="Cari nama guru..." oninput="filterLoginAccounts()">
+          <button type="button" class="btn-action-green" onclick="openLoginAccountModal()">
+            <i class="fas fa-user-plus"></i> Tambah Akaun Login
+          </button>
+        </div>
+      </div>
+
+      <div class="table-container" style="max-height:320px;">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th style="width:55px;">Bil</th>
+              <th>Nama Guru</th>
+              <th>Username (Hash SHA-256)</th>
+              <th>Password (Hash Bcrypt)</th>
+              <th>Peranan</th>
+              <th>Kemaskini Terakhir</th>
+              <th style="text-align:center;">Tindakan</th>
+            </tr>
+          </thead>
+          <tbody id="loginAccountsTableBody">
+            <tr><td colspan="7" style="text-align:center; padding:24px; color:var(--text-muted);"><i class="fas fa-spinner fa-spin"></i> Memuatkan senarai akaun log masuk...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
 
     <!-- PANEL PEMILIHAN DATA & PENAPIS -->
     <div class="control-panel">
@@ -511,6 +602,44 @@
     </div>
   </div>
 
+  <!-- MODAL TAMBAH / KEMASKINI AKAUN LOG MASUK (SUPABASE) -->
+  <div class="modal-overlay" id="loginAccountModal">
+    <div class="modal-box" style="max-width:480px; border-color:var(--neon-green); box-shadow:0 0 30px rgba(16,185,129,0.35);">
+      <div class="modal-header">
+        <div class="modal-title" id="loginModalTitle" style="color:var(--neon-green);">Tambah Akaun Log Masuk</div>
+        <button class="close-modal-btn" onclick="closeModal('loginAccountModal')">×</button>
+      </div>
+      <form id="loginAccountForm" onsubmit="handleLoginAccountSubmit(event)">
+        <input type="hidden" id="loginEditId">
+        <div class="form-group">
+          <label class="form-label">Nama Guru *</label>
+          <input type="text" id="loginNama" class="form-control" placeholder="Contoh: AHMAD KHUMAENI BIN ISMAIL" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Username <span id="loginUsernameHint" style="color:#34d399; font-weight:500;">(Akan di-hash automatik)</span></label>
+          <input type="text" id="loginUsername" class="form-control" placeholder="Masukkan username baharu">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password <span id="loginPasswordHint" style="color:#34d399; font-weight:500;">(Akan di-hash automatik)</span></label>
+          <input type="password" id="loginPassword" class="form-control" placeholder="Masukkan kata laluan">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Peranan *</label>
+          <select id="loginPeranan" class="form-control" required>
+            <option value="Guru">Guru</option>
+            <option value="Admin">Admin</option>
+          </select>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn-secondary" onclick="closeModal('loginAccountModal')">Batal</button>
+          <button type="submit" id="btnSaveLoginAccount" class="btn-action-green">
+            <i class="fas fa-save"></i> Simpan Akaun
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div id="toastNotification" class="toast-msg"></div>
 
   <script>
@@ -554,7 +683,204 @@
     function openModal(id) { document.getElementById(id).style.display = 'flex'; }
     function closeModal(id) { document.getElementById(id).style.display = 'none'; }
 
-    window.addEventListener('load', () => {
+
+    // ========================================================
+    // KONFIGURASI & PENGURUSAN AKAUN LOG MASUK (SUPABASE)
+    // ========================================================
+    const SUPABASE_URL = "https://sixzuvsudlaqcvcbxfay.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_3XOU28DbsPvHdHJ4fMGq5w_U_9cyFDn";
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let allLoginAccounts = [];
+
+    function getAdminToken() {
+      return sessionStorage.getItem("semanes_token") || localStorage.getItem("semanes_token") || null;
+    }
+
+    async function verifyAdminSessionServer() {
+      const token = getAdminToken();
+      if (!token) {
+        alert("Sesi tidak sah! Sila log masuk semula.");
+        window.location.href = "./login.html";
+        return false;
+      }
+      try {
+        const { data, error } = await supabaseClient.rpc("semak_sesi", { p_token: token });
+        if (error || !data || !data.valid || !data.user.peranan || data.user.peranan.toLowerCase() !== "admin") {
+          alert("Akses dinafikan! Sila log masuk menggunakan akaun Admin.");
+          window.location.href = "./login.html";
+          return false;
+        }
+        document.getElementById('adminName').innerText = `${data.user.nama} (Admin)`;
+        return true;
+      } catch (e) {
+        console.warn("Ralat semakan sesi pelayan:", e);
+        return true;
+      }
+    }
+
+    async function fetchLoginAccounts() {
+      const tb = document.getElementById('loginAccountsTableBody');
+      tb.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:24px; color:#94a3b8;"><i class="fas fa-spinner fa-spin"></i> Memuatkan senarai akaun...</td></tr>';
+      try {
+        const { data, error } = await supabaseClient.rpc("admin_senarai_akaun", { p_token: getAdminToken() });
+        if (error) throw error;
+        if (data && data.success) {
+          allLoginAccounts = data.data || [];
+          renderLoginAccountsTable(allLoginAccounts);
+        } else {
+          tb.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:20px; color:#ef4444;">${(data && data.message) || 'Gagal memuatkan akaun.'}</td></tr>`;
+        }
+      } catch (err) {
+        tb.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:20px; color:#ef4444;">Ralat Supabase: ${err.message || err}</td></tr>`;
+      }
+    }
+
+    function filterLoginAccounts() {
+      const q = (document.getElementById('searchLoginInput').value || "").trim().toLowerCase();
+      if (!q) {
+        renderLoginAccountsTable(allLoginAccounts);
+        return;
+      }
+      const filtered = allLoginAccounts.filter(a =>
+        (a.nama || "").toLowerCase().includes(q) ||
+        (a.peranan || "").toLowerCase().includes(q)
+      );
+      renderLoginAccountsTable(filtered);
+    }
+
+    function renderLoginAccountsTable(list) {
+      const tb = document.getElementById('loginAccountsTableBody');
+      tb.innerHTML = '';
+      if (!list || list.length === 0) {
+        tb.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:20px; color:#94a3b8;">Tiada akaun log masuk dijumpai.</td></tr>';
+        return;
+      }
+      list.forEach((acc, idx) => {
+        const isAdm = (acc.peranan || "").toLowerCase() === "admin";
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${idx + 1}</td>
+          <td style="font-weight:700;">${acc.nama}</td>
+          <td><span class="hash-code"><i class="fas fa-lock" style="font-size:0.7rem; margin-right:4px; color:#34d399;"></i>${acc.username_hash_ringkas}</span></td>
+          <td><span class="hash-code">•••••••• (Bcrypt)</span></td>
+          <td><span class="${isAdm ? 'badge-role-admin' : 'badge-role-guru'}">${acc.peranan}</span></td>
+          <td style="font-size:0.8rem; color:#94a3b8;">${acc.updated_at || '-'}</td>
+          <td style="text-align:center; white-space:nowrap;">
+            <button type="button" class="btn-table-edit" onclick="openLoginAccountModal(${acc.id})"><i class="fas fa-edit"></i> Edit</button>
+            <button type="button" class="btn-table-delete" onclick="handleDeleteLoginAccount(${acc.id}, '${acc.nama.replace(/'/g, "\\'")}')"><i class="fas fa-trash"></i> Padam</button>
+          </td>
+        `;
+        tb.appendChild(tr);
+      });
+    }
+
+    function openLoginAccountModal(id = null) {
+      const form = document.getElementById('loginAccountForm');
+      form.reset();
+      document.getElementById('loginEditId').value = id || '';
+
+      if (id) {
+        const acc = allLoginAccounts.find(a => a.id === id);
+        if (!acc) return;
+        document.getElementById('loginModalTitle').innerText = "Kemaskini Akaun Log Masuk";
+        document.getElementById('loginNama').value = acc.nama || '';
+        document.getElementById('loginPeranan').value = acc.peranan || 'Guru';
+        document.getElementById('loginUsername').required = false;
+        document.getElementById('loginPassword').required = false;
+        document.getElementById('loginUsername').placeholder = "Biarkan kosong jika tidak ubah username";
+        document.getElementById('loginPassword').placeholder = "Biarkan kosong jika tidak ubah password";
+        document.getElementById('loginUsernameHint').innerText = "(Pilihan - isi jika mahu tukar)";
+        document.getElementById('loginPasswordHint').innerText = "(Pilihan - isi jika mahu reset)";
+      } else {
+        document.getElementById('loginModalTitle').innerText = "Tambah Akaun Log Masuk";
+        document.getElementById('loginUsername').required = true;
+        document.getElementById('loginPassword').required = true;
+        document.getElementById('loginUsername').placeholder = "Masukkan username baharu";
+        document.getElementById('loginPassword').placeholder = "Masukkan kata laluan";
+        document.getElementById('loginUsernameHint').innerText = "* (Akan di-hash automatik)";
+        document.getElementById('loginPasswordHint').innerText = "* (Akan di-hash automatik)";
+      }
+      openModal('loginAccountModal');
+    }
+
+    async function handleLoginAccountSubmit(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btnSaveLoginAccount');
+      const editId = document.getElementById('loginEditId').value;
+      const nama = document.getElementById('loginNama').value.trim();
+      const username = document.getElementById('loginUsername').value.trim();
+      const password = document.getElementById('loginPassword').value.trim();
+      const peranan = document.getElementById('loginPeranan').value;
+
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Menyimpan...';
+
+      try {
+        let rpcRes;
+        if (editId) {
+          const { data, error } = await supabaseClient.rpc("admin_kemaskini_akaun", {
+            p_token: getAdminToken(),
+            p_id: parseInt(editId, 10),
+            p_nama: nama,
+            p_username: username,
+            p_password: password,
+            p_peranan: peranan
+          });
+          if (error) throw error;
+          rpcRes = data;
+        } else {
+          const { data, error } = await supabaseClient.rpc("admin_tambah_akaun", {
+            p_token: getAdminToken(),
+            p_nama: nama,
+            p_username: username,
+            p_password: password,
+            p_peranan: peranan
+          });
+          if (error) throw error;
+          rpcRes = data;
+        }
+
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-save"></i> Simpan Akaun';
+
+        if (rpcRes && rpcRes.success) {
+          showToast(rpcRes.message || "Akaun log masuk berjaya disimpan!");
+          closeModal('loginAccountModal');
+          fetchLoginAccounts();
+        } else {
+          showToast((rpcRes && rpcRes.message) || "Gagal menyimpan akaun.", true);
+        }
+      } catch (err) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-save"></i> Simpan Akaun';
+        showToast("Ralat: " + (err.message || err), true);
+      }
+    }
+
+    async function handleDeleteLoginAccount(id, nama) {
+      if (!confirm(`Adakah anda pasti ingin memadam akaun log masuk untuk "${nama}"?`)) return;
+      try {
+        const { data, error } = await supabaseClient.rpc("admin_padam_akaun", {
+          p_token: getAdminToken(),
+          p_id: id
+        });
+        if (error) throw error;
+        if (data && data.success) {
+          showToast("Akaun log masuk berjaya dipadam!");
+          fetchLoginAccounts();
+        } else {
+          showToast((data && data.message) || "Gagal memadam akaun.", true);
+        }
+      } catch (err) {
+        showToast("Ralat: " + (err.message || err), true);
+      }
+    }
+
+    window.addEventListener('load', async () => {
+      const ok = await verifyAdminSessionServer();
+      if (!ok) return;
+      fetchLoginAccounts();
       fetchCurrentSheetData();
     });
 
