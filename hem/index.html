@@ -445,6 +445,8 @@
       z-index: 2000;
     }
   </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../supabase-guru.js"></script>
 </head>
 <body>
 
@@ -1462,11 +1464,12 @@
   <script>
     const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxTE9UTsdG9r3rVshi-RCKNgWstlN6q1FYxjtIRGWod3eiQodExwLcehFArCT_ZJcGY5w/exec";
 
-    const activeUser = JSON.parse(sessionStorage.getItem("semanes_user"));
-    if (!activeUser) {
+    const activeUser = SemanesAuth.getUser();
+    if (!activeUser || !SemanesAuth.getToken()) {
       window.location.href = "../login.html";
     } else {
       document.getElementById("navUserNama").innerText = activeUser.nama || "Guru SK Mantin";
+      SemanesAuth.verify(false, "../login.html");
     }
 
     let globalHemData = null;
@@ -1932,6 +1935,12 @@
         });
         const freshData = await response.json();
         if (freshData.success) {
+          try {
+            const guruNames = await SemanesGuru.getGuruNames();
+            if (guruNames.length > 0) {
+              freshData.options = Object.assign({}, freshData.options || {}, { guru: guruNames });
+            }
+          } catch (e) { console.warn("Sandaran guru GAS (HEM):", e); }
           globalHemData = freshData;
           localStorage.setItem(CACHE_KEY_LOCAL, JSON.stringify(freshData));
           renderUI(freshData);
