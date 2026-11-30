@@ -566,10 +566,48 @@
     }
 
     @media print {
-      body * { visibility: hidden !important; }
-      #printableArea, #printableArea * { visibility: visible !important; }
-      #printableArea { position: absolute; left: 0; top: 0; width: 100%; color: #000; }
-      .no-print { display: none !important; }
+      @page { size: A4 portrait; margin: 12mm; }
+      html, body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        min-height: auto !important;
+        height: auto !important;
+        overflow: visible !important;
+      }
+      .container, .toast-msg, .no-print {
+        display: none !important;
+      }
+      .modal-overlay {
+        position: static !important;
+        display: block !important;
+        background: #ffffff !important;
+        backdrop-filter: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow: visible !important;
+        height: auto !important;
+      }
+      .modal-box {
+        position: static !important;
+        background: #ffffff !important;
+        border: none !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        max-width: 100% !important;
+        max-height: none !important;
+        overflow: visible !important;
+        animation: none !important;
+      }
+      #printableArea {
+        position: static !important;
+        width: 100% !important;
+        color: #000000 !important;
+        page-break-inside: avoid;
+      }
       .print-photo-box img { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     }
 
@@ -589,6 +627,8 @@
       z-index: 2000;
     }
   </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../supabase-guru.js"></script>
 </head>
 <body>
 
@@ -726,11 +766,12 @@
     const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwy0W5NuWBb_dXmBWB4wb5zQ8o-mBz0uvlSNDe7Lz5pVQSbBKaol8IP9e1qjgwrpVztlA/exec";
 
     // KAWALAN KESELAMATAN: WAJIB LOG MASUK SEBELUM BUKA
-    const activeUser = JSON.parse(sessionStorage.getItem("semanes_user"));
-    if (!activeUser) {
+    const activeUser = SemanesAuth.getUser();
+    if (!activeUser || !SemanesAuth.getToken()) {
       window.location.href = "../login.html";
     } else {
       document.getElementById("navUserNama").innerText = activeUser.nama || "Guru SK Mantin";
+      SemanesAuth.verify(false, "../login.html");
     }
 
     let globalMuridData = [];
@@ -846,7 +887,7 @@
 
         // Avatar: Gambar atau Inisial
         let avatarHtml = '';
-        if (m.gambar && m.gambar.startsWith('http')) {
+        if (m.gambar && (m.gambar.startsWith('http') || m.gambar.startsWith('data:image'))) {
           avatarHtml = `<img src="${m.gambar}" alt="${m.nama}" loading="lazy">`;
         } else {
           const initials = m.nama.split(' ').map(n => n[0]).slice(0, 2).join('');
@@ -958,7 +999,7 @@
 
       // Paparan Gambar Murid di Tengah Atas
       const photoBox = document.getElementById('mPhotoContainer');
-      if (m.gambar && m.gambar.startsWith('http')) {
+      if (m.gambar && (m.gambar.startsWith('http') || m.gambar.startsWith('data:image'))) {
         photoBox.innerHTML = `<img src="${m.gambar}" alt="${m.nama}">`;
       } else {
         photoBox.innerHTML = `<div class="print-photo-placeholder">Tiada Gambar</div>`;
