@@ -2069,9 +2069,11 @@
           <td>${r.kategori ? `<span style="font-size:0.8rem; color:var(--text-muted);">${esc(r.kategori)}</span>` : '-'}</td>
           <td>${esc(r.dimuatNaikOleh || '-')}</td>
           <td style="text-align:center;">
-            ${safeUrl && safeUrl !== '#' ? `<a href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer" class="btn-link-file"><i class="fas fa-external-link-alt"></i> Buka Fail</a>` : '<span style="color:#94a3b8;">-</span>'}
+            ${safeUrl && safeUrl !== '#' ? `<button type="button" class="btn-link-file btn-preview-koko-fail"><i class="fas fa-eye"></i> Buka Fail</button>` : '<span style="color:#94a3b8;">-</span>'}
           </td>
         `;
+        const btn = tr.querySelector('.btn-preview-koko-fail');
+        if (btn) btn.addEventListener('click', () => SemanesSecurity.openFilePreviewModal(safeUrl, r.namaDokumen || r.noFail || 'Fail KOKO'));
         tb.appendChild(tr);
       });
     }
@@ -2110,9 +2112,11 @@
           <td style="font-weight:600;">${esc(r.tajuk || '-')}</td>
           <td>${esc(r.disediakanOleh || '-')}</td>
           <td style="text-align:center;">
-            ${safeUrl && safeUrl !== '#' ? `<a href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer" class="btn-link-file"><i class="fas fa-file-pdf"></i> Buka OPR</a>` : '<span style="color:#94a3b8;">-</span>'}
+            ${safeUrl && safeUrl !== '#' ? `<button type="button" class="btn-link-file btn-preview-koko-opr"><i class="fas fa-file-pdf"></i> Buka OPR</button>` : '<span style="color:#94a3b8;">-</span>'}
           </td>
         `;
+        const btn = tr.querySelector('.btn-preview-koko-opr');
+        if (btn) btn.addEventListener('click', () => SemanesSecurity.openFilePreviewModal(safeUrl, r.tajuk || 'Fail OPR KOKO'));
         tb.appendChild(tr);
       });
     }
