@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Admin Sistem - SK Mantin</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -400,6 +401,55 @@
     }
     @media (max-width: 600px) { .guru-form-grid { grid-template-columns: 1fr; } }
 
+    /* SEKSYEN PENGURUSAN DATA MURID & TAB KATEGORI DB */
+    .murid-admin-card {
+      background: var(--card-bg);
+      border: 1.5px solid var(--neon-cyan);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 26px;
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.14);
+    }
+    .db-section-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-soft);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    }
+    .db-tabs-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+    .db-tab-btn {
+      padding: 9px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border-soft);
+      background: #0f172a;
+      color: var(--text-muted);
+      font-weight: 700;
+      font-size: 0.84rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: all 0.2s ease;
+    }
+    .db-tab-btn:hover {
+      border-color: var(--neon-cyan);
+      color: #ffffff;
+    }
+    .db-tab-btn.active {
+      background: var(--neon-cyan);
+      color: #0f172a;
+      border-color: var(--neon-cyan);
+      box-shadow: 0 0 14px var(--neon-glow);
+    }
+
   </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./supabase-guru.js"></script>
@@ -461,78 +511,114 @@
       </div>
     </section>
 
-    <!-- PANEL PEMILIHAN DATA & PENAPIS -->
-    <div class="control-panel">
-      <div class="selector-group">
+    <!-- SEKSYEN 2: PENGURUSAN PENUH DATA MURID (KOTAK TERSENDIRI) -->
+    <section class="murid-admin-card">
+      <div class="supabase-guru-header">
         <div>
-          <label style="font-size:0.75rem; color:var(--text-muted); display:block; margin-bottom:4px;">Pangkalan Data:</label>
-          <select id="dbSelector" class="form-select" onchange="handleDbChange()">
-            <option value="db_sekolah">1. DB Sekolah</option>
-            <option value="homepage">2. DB Homepage</option>
-            <option value="kurikulum">3. DB Kurikulum</option>
-            <option value="hem">4. DB Hal Ehwal Murid</option>
-            <option value="kokurikulum">5. DB Kokurikulum</option>
-          </select>
+          <span class="header-badge" style="background:rgba(56,189,248,0.18); color:#38bdf8; margin-bottom:4px;">
+            <i class="fas fa-user-graduate"></i> PENGURUSAN PANGKALAN DATA MURID
+          </span>
+          <h2 style="font-size:1.15rem; font-weight:800; color:#ffffff;">Pengurusan Data Murid SK Mantin</h2>
+          <p style="font-size:0.8rem; color:var(--text-muted); margin-top:2px;">
+            Urus rekod murid, penapisan Tahun & Kelas, Naik Tahun Hadapan, dan muat naik CSV secara berpusat.
+          </p>
         </div>
-
-        <div>
-          <label style="font-size:0.75rem; color:var(--text-muted); display:block; margin-bottom:4px;">Pilih Data:</label>
-          <select id="sheetSelector" class="form-select" onchange="fetchCurrentSheetData()"></select>
-        </div>
-
-        <!-- FILTER KHAS DATA MURID (TAHUN & KELAS) -->
-        <div id="filterTahunWrapper" style="display:none;">
-          <label style="font-size:0.75rem; color:var(--text-muted); display:block; margin-bottom:4px;">Filter Tahun:</label>
-          <select id="filterTahun" class="form-select" onchange="handleSearch()">
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <select id="filterMuridCardTahun" class="form-select" style="min-width:130px;" onchange="filterMuridCardTable()">
             <option value="">Semua Tahun</option>
           </select>
-        </div>
-
-        <div id="filterKelasWrapper" style="display:none;">
-          <label style="font-size:0.75rem; color:var(--text-muted); display:block; margin-bottom:4px;">Filter Kelas:</label>
-          <select id="filterKelas" class="form-select" onchange="handleSearch()">
+          <select id="filterMuridCardKelas" class="form-select" style="min-width:130px;" onchange="filterMuridCardTable()">
             <option value="">Semua Kelas</option>
           </select>
-        </div>
-
-        <div>
-          <label style="font-size:0.75rem; color:var(--text-muted); display:block; margin-bottom:4px;">Carian Data:</label>
-          <input type="text" id="searchInput" class="search-box" placeholder="Cari dalam jadual..." oninput="handleSearch()">
+          <input type="text" id="searchMuridCardInput" class="search-box" style="width:200px; padding:8px 12px;" placeholder="Cari nama murid..." oninput="filterMuridCardTable()">
+          <button id="btnNaikTahun" class="btn-action-amber" onclick="handleNaikTahun()">
+            <i class="fas fa-level-up-alt"></i> Naik Tahun Hadapan
+          </button>
+          <button id="btnUploadCSVMurid" class="btn-action-green" onclick="openCSVUploadModal()">
+            <i class="fas fa-file-csv"></i> Muat Naik CSV
+          </button>
+          <button type="button" class="btn-action-primary" onclick="openAddMuridCardModal()">
+            <i class="fas fa-plus"></i> Tambah Murid
+          </button>
         </div>
       </div>
 
-      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-        <div id="modeIndicator" class="mode-indicator">
-          <i class="fas fa-table"></i> Mod Baris
-        </div>
+      <div class="table-container" style="max-height:380px;">
+        <table class="admin-table">
+          <thead id="muridCardHead"></thead>
+          <tbody id="muridCardBody">
+            <tr><td colspan="10" style="text-align:center; padding:24px; color:var(--text-muted);"><i class="fas fa-spinner fa-spin"></i> Memuatkan data murid...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
 
-        <!-- BUTANG KHAS DATA MURID: NAIK TAHUN & MUAT NAIK CSV -->
-        <button id="btnNaikTahun" class="btn-action-amber" style="display:none;" onclick="handleNaikTahun()">
-          <i class="fas fa-level-up-alt"></i> Naik Tahun Hadapan
+    <!-- SEKSYEN 3: PENGURUSAN PANGKALAN DATA LAIN MENGIKUT TAB KATEGORI DB -->
+    <section class="db-section-card">
+      <div style="margin-bottom:12px;">
+        <span class="header-badge" style="background:rgba(168,85,247,0.18); color:#c084fc; margin-bottom:4px;">
+          <i class="fas fa-layer-group"></i> PENGURUSAN PANGKALAN DATA MODUL
+        </span>
+        <h2 style="font-size:1.1rem; font-weight:800; color:#ffffff;">Kategori Pangkalan Data</h2>
+      </div>
+
+      <input type="hidden" id="dbSelector" value="db_sekolah">
+      <div class="db-tabs-bar" id="dbTabsBar">
+        <button type="button" class="db-tab-btn active" data-db="db_sekolah" onclick="selectDbTab('db_sekolah', this)">
+          <i class="fas fa-school"></i> 1. DB Sekolah
         </button>
-
-        <button id="btnUploadCSVMurid" class="btn-action-green" style="display:none;" onclick="openCSVUploadModal()">
-          <i class="fas fa-file-csv"></i> Muat Naik CSV Murid
+        <button type="button" class="db-tab-btn" data-db="homepage" onclick="selectDbTab('homepage', this)">
+          <i class="fas fa-home"></i> 2. DB Homepage
         </button>
-
-        <button id="btnAddRowBtn" class="btn-action-primary" onclick="openAddModal()">
-          <i class="fas fa-plus"></i> Tambah Rekod
+        <button type="button" class="db-tab-btn" data-db="kurikulum" onclick="selectDbTab('kurikulum', this)">
+          <i class="fas fa-book-open"></i> 3. DB Kurikulum
+        </button>
+        <button type="button" class="db-tab-btn" data-db="hem" onclick="selectDbTab('hem', this)">
+          <i class="fas fa-hands-helping"></i> 4. DB Hal Ehwal Murid
+        </button>
+        <button type="button" class="db-tab-btn" data-db="kokurikulum" onclick="selectDbTab('kokurikulum', this)">
+          <i class="fas fa-trophy"></i> 5. DB Kokurikulum
         </button>
       </div>
-    </div>
 
-    <!-- 1. TAMPILAN BARIS BIASA (ROW-WISE) -->
-    <div id="rowWiseContainer" class="table-container">
-      <table class="admin-table">
-        <thead id="tableHead"></thead>
-        <tbody id="tableBody">
-          <tr><td style="text-align:center; padding:30px; color:var(--text-muted);"><i class="fas fa-spinner fa-spin"></i> Memuatkan pangkalan data...</td></tr>
-        </tbody>
-      </table>
-    </div>
+      <!-- PANEL PEMILIHAN DATA & PENAPIS -->
+      <div class="control-panel">
+        <div class="selector-group">
+          <div>
+            <label style="font-size:0.75rem; color:var(--text-muted); display:block; margin-bottom:4px;">Pilih Data:</label>
+            <select id="sheetSelector" class="form-select" onchange="fetchCurrentSheetData()"></select>
+          </div>
 
-    <!-- 2. TAMPILAN MENGIKUT KOLUM (COLUMN-WISE) -->
-    <div id="columnWiseContainer" class="columns-grid-container" style="display:none;"></div>
+          <div>
+            <label style="font-size:0.75rem; color:var(--text-muted); display:block; margin-bottom:4px;">Carian Data:</label>
+            <input type="text" id="searchInput" class="search-box" placeholder="Cari dalam jadual..." oninput="handleSearch()">
+          </div>
+        </div>
+
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <div id="modeIndicator" class="mode-indicator">
+            <i class="fas fa-table"></i> Mod Baris
+          </div>
+
+          <button id="btnAddRowBtn" class="btn-action-primary" onclick="openAddModal()">
+            <i class="fas fa-plus"></i> Tambah Rekod
+          </button>
+        </div>
+      </div>
+
+      <!-- 1. TAMPILAN BARIS BIASA (ROW-WISE) -->
+      <div id="rowWiseContainer" class="table-container">
+        <table class="admin-table">
+          <thead id="tableHead"></thead>
+          <tbody id="tableBody">
+            <tr><td style="text-align:center; padding:30px; color:var(--text-muted);"><i class="fas fa-spinner fa-spin"></i> Memuatkan pangkalan data...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 2. TAMPILAN MENGIKUT KOLUM (COLUMN-WISE) -->
+      <div id="columnWiseContainer" class="columns-grid-container" style="display:none;"></div>
+    </section>
   </div>
 
   <!-- MODAL EDIT / TAMBAH ROW (UNTUK MOD BARIS) -->
@@ -669,13 +755,12 @@
 
   <script>
     const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx8zXrm-gkbNTmWF4Td_jvNmwGDDyINJz6Ub0KeqpLXw8blt5-lL1idBe5DdOOAB81s6w/exec";
+    const esc = (v) => SemanesSecurity.escapeHtml(v);
 
     // 1. Sekatan Keselamatan Admin (Pengesahan Pelayan Supabase)
-    let activeUser = SemanesAuth.getUser();
-    if (!activeUser || !SemanesAuth.getToken()) {
+    let activeUser = null;
+    if (!SemanesAuth.getToken()) {
       window.location.href = "./login.html";
-    } else {
-      document.getElementById('adminName').innerText = `${activeUser.nama} (Admin)`;
     }
 
     const COLUMN_WISE_SHEETS = [
@@ -687,6 +772,9 @@
 
     let currentHeaders = [];
     let currentRows = [];
+    let muridCardHeaders = [];
+    let muridCardRows = [];
+    let crudTarget = 'sheet'; // 'sheet' atau 'murid'
     let isEditing = false;
     let isColumnWise = false;
     let columnDataMap = {};
@@ -729,10 +817,10 @@
             .filter(g => (g.jawatan || "").toLowerCase().includes("guru pendidikan islam"))
             .map(g => g.nama_guru);
         } else {
-          tb.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:20px; color:#ef4444;">${(data && data.message) || 'Gagal memuatkan data guru.'}</td></tr>`;
+          tb.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:20px; color:#ef4444;">${esc((data && data.message) || 'Gagal memuatkan data guru.')}</td></tr>`;
         }
       } catch (err) {
-        tb.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:20px; color:#ef4444;">Ralat pangkalan data: ${err.message || err}</td></tr>`;
+        tb.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:20px; color:#ef4444;">Ralat pangkalan data: ${esc(err.message || err)}</td></tr>`;
       }
     }
 
@@ -757,21 +845,21 @@
       list.forEach((g, idx) => {
         const isAdm = (g.peranan || "").toLowerCase() === "admin";
         const loginBadge = g.ada_login
-          ? `<span class="hash-code"><i class="fas fa-lock" style="color:#34d399; margin-right:4px;"></i>${g.username_hash_ringkas}</span>`
+          ? `<span class="hash-code"><i class="fas fa-lock" style="color:#34d399; margin-right:4px;"></i>${esc(g.username_hash_ringkas)}</span>`
           : `<span class="badge-no-login">Tiada Akaun Login</span>`;
         const kokoParts = [g.uniform, g.persatuan, g.sukan, g.rumah_sukan].filter(Boolean);
         const kokoText = kokoParts.length ? kokoParts.join(' • ') : '-';
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td>${idx + 1}</td>
-          <td style="font-weight:700;">${g.nama_guru}</td>
-          <td>${g.jawatan || '-'}</td>
+          <td style="font-weight:700;">${esc(g.nama_guru)}</td>
+          <td>${esc(g.jawatan || '-')}</td>
           <td>${loginBadge}</td>
-          <td><span class="${isAdm ? 'badge-role-admin' : 'badge-role-guru'}">${g.peranan}</span></td>
-          <td style="font-size:0.78rem; color:#cbd5e1; max-width:220px; white-space:normal;">${kokoText}</td>
+          <td><span class="${isAdm ? 'badge-role-admin' : 'badge-role-guru'}">${esc(g.peranan)}</span></td>
+          <td style="font-size:0.78rem; color:#cbd5e1; max-width:220px; white-space:normal;">${esc(kokoText)}</td>
           <td style="text-align:center; white-space:nowrap;">
-            <button type="button" class="btn-table-edit" onclick="openGuruSupaModal(${g.id})"><i class="fas fa-edit"></i> Edit</button>
-            <button type="button" class="btn-table-delete" onclick="handleDeleteGuruSupa(${g.id}, '${g.nama_guru.replace(/'/g, "\\'")}')"><i class="fas fa-trash"></i> Padam</button>
+            <button type="button" class="btn-table-edit" onclick="openGuruSupaModal(${Number(g.id)})"><i class="fas fa-edit"></i> Edit</button>
+            <button type="button" class="btn-table-delete" onclick="handleDeleteGuruSupa(${Number(g.id)})"><i class="fas fa-trash"></i> Padam</button>
           </td>
         `;
         tb.appendChild(tr);
@@ -782,7 +870,7 @@
       const fill = (id, arr) => {
         const el = document.getElementById(id);
         if (!el) return;
-        el.innerHTML = (arr || []).map(v => `<option value="${v}">`).join('');
+        el.innerHTML = (arr || []).map(v => `<option value="${esc(v)}">`).join('');
       };
       fill('dlGsUniform', globalDropdownOptions.uniform);
       fill('dlGsPersatuan', globalDropdownOptions.persatuan);
@@ -859,7 +947,9 @@
       }
     }
 
-    async function handleDeleteGuruSupa(id, nama) {
+    async function handleDeleteGuruSupa(id) {
+      const targetGuru = allSupaGuru.find(x => x.id === id);
+      const nama = targetGuru ? targetGuru.nama_guru : `ID ${id}`;
       if (!confirm(`Adakah anda pasti ingin memadam data guru "${nama}"?`)) return;
       try {
         const { data, error } = await window.supabaseClient.rpc("admin_padam_guru", {
@@ -884,11 +974,168 @@
       activeUser = verified;
       document.getElementById('adminName').innerText = `${activeUser.nama} (Admin)`;
       fetchGuruSupa();
+      fetchMuridCardData();
       fetchCurrentSheetData();
     });
 
+    function selectDbTab(dbKey, btn) {
+      document.getElementById('dbSelector').value = dbKey;
+      document.querySelectorAll('#dbTabsBar .db-tab-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      document.getElementById('searchInput').value = '';
+      fetchCurrentSheetData(null);
+    }
+
     function handleDbChange() {
       fetchCurrentSheetData(null);
+    }
+
+    // ========================================================
+    // PENGURUSAN DATA MURID (KOTAK TERSENDIRI)
+    // ========================================================
+    async function fetchMuridCardData() {
+      const tb = document.getElementById('muridCardBody');
+      tb.innerHTML = '<tr><td colspan="12" style="text-align:center; padding:24px; color:#94a3b8;"><i class="fas fa-spinner fa-spin"></i> Memuatkan data murid...</td></tr>';
+      try {
+        const res = await fetch(APPS_SCRIPT_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(SemanesSecurity.withAuthPayload({
+            action: 'admin_get_sheet_data',
+            dbKey: 'db_sekolah',
+            sheetName: 'Data Murid'
+          }))
+        });
+        const data = await res.json();
+        if (data.success) {
+          muridCardHeaders = data.headers || [];
+          muridCardRows = data.rows || [];
+          if (data.dropdownOptions || data.muridOptions) {
+            globalDropdownOptions = Object.assign(globalDropdownOptions, data.dropdownOptions || data.muridOptions);
+          }
+          const fTahun = document.getElementById('filterMuridCardTahun');
+          const fKelas = document.getElementById('filterMuridCardKelas');
+          const curT = fTahun.value;
+          const curK = fKelas.value;
+          fTahun.innerHTML = '<option value="">Semua Tahun</option>';
+          (globalDropdownOptions.tahun || []).forEach(t => {
+            fTahun.innerHTML += `<option value="${esc(t)}">${esc(t)}</option>`;
+          });
+          fTahun.value = curT;
+          fKelas.innerHTML = '<option value="">Semua Kelas</option>';
+          (globalDropdownOptions.kelas || []).forEach(k => {
+            fKelas.innerHTML += `<option value="${esc(k)}">${esc(k)}</option>`;
+          });
+          fKelas.value = curK;
+          filterMuridCardTable();
+        } else {
+          tb.innerHTML = `<tr><td colspan="12" style="text-align:center; padding:20px; color:#ef4444;">${esc(data.message || 'Gagal memuatkan data murid.')}</td></tr>`;
+        }
+      } catch (err) {
+        tb.innerHTML = `<tr><td colspan="12" style="text-align:center; padding:20px; color:#ef4444;">Ralat sambungan: ${esc(err.message || err)}</td></tr>`;
+      }
+    }
+
+    function filterMuridCardTable() {
+      const selTahun = (document.getElementById('filterMuridCardTahun').value || '').trim().toLowerCase();
+      const selKelas = (document.getElementById('filterMuridCardKelas').value || '').trim().toLowerCase();
+      const q = (document.getElementById('searchMuridCardInput').value || '').trim().toLowerCase();
+
+      const colTahunIdx = muridCardHeaders.findIndex(h => (h || '').toUpperCase().trim() === 'TAHUN');
+      const colKelasIdx = muridCardHeaders.findIndex(h => (h || '').toUpperCase().trim() === 'KELAS');
+
+      let filtered = muridCardRows;
+      if (selTahun && colTahunIdx !== -1) {
+        filtered = filtered.filter(r => (r.values[colTahunIdx] || '').toString().toLowerCase().trim() === selTahun);
+      }
+      if (selKelas && colKelasIdx !== -1) {
+        filtered = filtered.filter(r => (r.values[colKelasIdx] || '').toString().toLowerCase().trim() === selKelas);
+      }
+      if (q) {
+        filtered = filtered.filter(r => r.values.some(v => (v || '').toString().toLowerCase().includes(q)));
+      }
+      renderMuridCardTable(muridCardHeaders, filtered);
+    }
+
+    function renderMuridCardTable(headers, rows) {
+      const th = document.getElementById('muridCardHead');
+      const tb = document.getElementById('muridCardBody');
+      th.innerHTML = '';
+      tb.innerHTML = '';
+
+      if (!headers || headers.length === 0) {
+        tb.innerHTML = '<tr><td style="text-align:center; padding:20px;">Helaian Data Murid kosong.</td></tr>';
+        return;
+      }
+
+      let trHead = '<tr>';
+      headers.forEach(h => trHead += `<th>${esc(h)}</th>`);
+      trHead += '<th style="text-align:center;">Tindakan</th></tr>';
+      th.innerHTML = trHead;
+
+      if (!rows || rows.length === 0) {
+        tb.innerHTML = `<tr><td colspan="${headers.length + 1}" style="text-align:center; padding:20px; color:#94a3b8;">Tiada rekod murid dijumpai.</td></tr>`;
+        return;
+      }
+
+      rows.forEach(r => {
+        const tr = document.createElement('tr');
+        headers.forEach((h, idx) => {
+          const val = r.values[idx] !== undefined ? r.values[idx] : '';
+          tr.innerHTML += `<td>${esc(val)}</td>`;
+        });
+        tr.innerHTML += `
+          <td style="text-align:center; white-space:nowrap;">
+            <button type="button" class="btn-table-edit" onclick="openEditMuridCardModal(${Number(r.rowIndex)})"><i class="fas fa-edit"></i> Edit</button>
+            <button type="button" class="btn-table-delete" onclick="handleDeleteMuridCardRow(${Number(r.rowIndex)})"><i class="fas fa-trash"></i> Padam</button>
+          </td>
+        `;
+        tb.appendChild(tr);
+      });
+    }
+
+    function openAddMuridCardModal() {
+      crudTarget = 'murid';
+      isEditing = false;
+      document.getElementById('crudModalTitle').innerText = 'Tambah Rekod: Data Murid';
+      document.getElementById('editRowIndex').value = '';
+      buildDynamicForm(null, muridCardHeaders, 'db_sekolah', 'data murid');
+      openModal('crudModal');
+    }
+
+    function openEditMuridCardModal(rowIndex) {
+      crudTarget = 'murid';
+      isEditing = true;
+      document.getElementById('crudModalTitle').innerText = `Kemas Kini Data Murid (Baris ${rowIndex})`;
+      document.getElementById('editRowIndex').value = rowIndex;
+      const rowObj = muridCardRows.find(r => r.rowIndex === rowIndex);
+      buildDynamicForm(rowObj ? rowObj.values : null, muridCardHeaders, 'db_sekolah', 'data murid');
+      openModal('crudModal');
+    }
+
+    async function handleDeleteMuridCardRow(rowIndex) {
+      if (!confirm(`Padam rekod murid pada baris ${rowIndex}?`)) return;
+      try {
+        const res = await fetch(APPS_SCRIPT_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(SemanesSecurity.withAuthPayload({
+            action: 'admin_delete_row',
+            dbKey: 'db_sekolah',
+            sheetName: 'Data Murid',
+            rowIndex: rowIndex
+          }))
+        });
+        const result = await res.json();
+        if (result.success) {
+          showToast('Rekod murid berjaya dipadam!');
+          fetchMuridCardData();
+        } else {
+          showToast('Gagal memadam: ' + result.message, true);
+        }
+      } catch (err) {
+        showToast('Ralat: ' + err.toString(), true);
+      }
     }
 
     async function fetchCurrentSheetData(targetSheet = null) {
@@ -902,17 +1149,18 @@
         const res = await fetch(APPS_SCRIPT_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'admin_get_sheet_data', dbKey: dbKey, sheetName: sheetName })
+          body: JSON.stringify(SemanesSecurity.withAuthPayload({ action: 'admin_get_sheet_data', dbKey: dbKey, sheetName: sheetName }))
         });
         const data = await res.json();
 
         if (data.success) {
-          // Keluarkan 'Data Guru' daripada DB Sekolah (kerana sudah diurus di Supabase)
+          // Keluarkan 'Data Guru' & 'Data Murid' daripada DB Sekolah (masing-masing ada kotak tersendiri)
+          const excludedSekolah = ["data guru", "data murid"];
           const visibleSheets = (dbKey === "db_sekolah")
-            ? (data.sheets || []).filter(s => s.toLowerCase().trim() !== "data guru")
+            ? (data.sheets || []).filter(s => !excludedSekolah.includes(s.toLowerCase().trim()))
             : (data.sheets || []);
 
-          if (dbKey === "db_sekolah" && (data.currentSheet || "").toLowerCase().trim() === "data guru" && visibleSheets.length > 0) {
+          if (dbKey === "db_sekolah" && excludedSekolah.includes((data.currentSheet || "").toLowerCase().trim()) && visibleSheets.length > 0) {
             return fetchCurrentSheetData(visibleSheets[0]);
           }
 
@@ -937,20 +1185,6 @@
 
           const modeIndicator = document.getElementById('modeIndicator');
           const btnAddRow = document.getElementById('btnAddRowBtn');
-          const btnNaikTahun = document.getElementById('btnNaikTahun');
-          const btnUploadCSVMurid = document.getElementById('btnUploadCSVMurid');
-
-          // Kawal paparan Filter Khas Data Murid & Butang Khas
-          const isDataMurid = (dbKey === "db_sekolah" && cleanSheetName === "data murid");
-          setupMuridFilters(isDataMurid);
-
-          if (isDataMurid) {
-            btnNaikTahun.style.display = 'inline-flex';
-            btnUploadCSVMurid.style.display = 'inline-flex';
-          } else {
-            btnNaikTahun.style.display = 'none';
-            btnUploadCSVMurid.style.display = 'none';
-          }
 
           if (isColumnWise) {
             modeIndicator.innerHTML = '<i class="fas fa-columns"></i> Mod Kolum (Column-wise)';
@@ -979,34 +1213,8 @@
       }
     }
 
-    // Persediaan Filter Dropdown untuk Data Murid
-    function setupMuridFilters(show) {
-      const fTahunWrap = document.getElementById('filterTahunWrapper');
-      const fKelasWrap = document.getElementById('filterKelasWrapper');
-      const fTahun = document.getElementById('filterTahun');
-      const fKelas = document.getElementById('filterKelas');
-
-      if (!show) {
-        fTahunWrap.style.display = 'none';
-        fKelasWrap.style.display = 'none';
-        fTahun.value = '';
-        fKelas.value = '';
-        return;
-      }
-
-      fTahunWrap.style.display = 'block';
-      fKelasWrap.style.display = 'block';
-
-      fTahun.innerHTML = '<option value="">Semua Tahun</option>';
-      (globalDropdownOptions.tahun || []).forEach(t => {
-        fTahun.innerHTML += `<option value="${t}">${t}</option>`;
-      });
-
-      fKelas.innerHTML = '<option value="">Semua Kelas</option>';
-      (globalDropdownOptions.kelas || []).forEach(k => {
-        fKelas.innerHTML += `<option value="${k}">${k}</option>`;
-      });
-    }
+    // Persediaan Filter Dropdown untuk Data Murid (dikekalkan untuk keserasian)
+    function setupMuridFilters(show) {}
 
     // ========================================================
     // LOGIK MOD KOLUM (COLUMN-WISE EDITING)
@@ -1057,10 +1265,10 @@
           displayItems.forEach((item, itemIdx) => {
             itemsHtml += `
               <div class="column-item-row">
-                <span class="column-item-text">${item}</span>
+                <span class="column-item-text">${esc(item)}</span>
                 <div style="white-space:nowrap;">
-                  <button type="button" class="btn-table-edit" onclick="openColItemEdit(${colIdx}, ${itemIdx})"><i class="fas fa-edit"></i></button>
-                  <button type="button" class="btn-table-delete" onclick="handleDeleteColItem(${colIdx}, ${itemIdx})"><i class="fas fa-trash"></i></button>
+                  <button type="button" class="btn-table-edit" onclick="openColItemEdit(${Number(colIdx)}, ${Number(itemIdx)})"><i class="fas fa-edit"></i></button>
+                  <button type="button" class="btn-table-delete" onclick="handleDeleteColItem(${Number(colIdx)}, ${Number(itemIdx)})"><i class="fas fa-trash"></i></button>
                 </div>
               </div>
             `;
@@ -1069,17 +1277,17 @@
 
         card.innerHTML = `
           <div class="column-card-header">
-            <span class="column-title" title="${col.header}">${col.header}</span>
+            <span class="column-title" title="${esc(col.header)}">${esc(col.header)}</span>
             <span style="font-size:0.75rem; background:#1e293b; padding:2px 8px; border-radius:10px; color:var(--text-muted);">
               ${col.items.length} item
             </span>
           </div>
-          <div class="column-items-list" id="colList_${colIdx}">
+          <div class="column-items-list" id="colList_${Number(colIdx)}">
             ${itemsHtml}
           </div>
           <div class="column-add-box">
-            <input type="text" id="addInput_${colIdx}" class="input-col-add" placeholder="Tambah nilai baharu...">
-            <button type="button" class="btn-col-add" onclick="handleAddColItem(${colIdx})"><i class="fas fa-plus"></i></button>
+            <input type="text" id="addInput_${Number(colIdx)}" class="input-col-add" placeholder="Tambah nilai baharu...">
+            <button type="button" class="btn-col-add" onclick="handleAddColItem(${Number(colIdx)})"><i class="fas fa-plus"></i></button>
           </div>
         `;
         container.appendChild(card);
@@ -1143,13 +1351,13 @@
         const res = await fetch(APPS_SCRIPT_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
+          body: JSON.stringify(SemanesSecurity.withAuthPayload({
             action: 'admin_update_column_items',
             dbKey: dbKey,
             sheetName: sheetName,
             colIndex: realColNumber,
             items: items
-          })
+          }))
         });
         const result = await res.json();
         if (result.success) {
@@ -1177,7 +1385,7 @@
       }
 
       let trHead = '<tr>';
-      headers.forEach(h => trHead += `<th>${h}</th>`);
+      headers.forEach(h => trHead += `<th>${esc(h)}</th>`);
       trHead += '<th style="text-align:center;">Tindakan</th></tr>';
       th.innerHTML = trHead;
 
@@ -1190,12 +1398,12 @@
         const tr = document.createElement('tr');
         headers.forEach((h, idx) => {
           const val = r.values[idx] !== undefined ? r.values[idx] : '';
-          tr.innerHTML += `<td>${val}</td>`;
+          tr.innerHTML += `<td>${esc(val)}</td>`;
         });
         tr.innerHTML += `
           <td style="text-align:center; white-space:nowrap;">
-            <button class="btn-table-edit" onclick="openEditModal(${r.rowIndex})"><i class="fas fa-edit"></i> Edit</button>
-            <button class="btn-table-delete" onclick="handleDeleteRow(${r.rowIndex})"><i class="fas fa-trash"></i> Padam</button>
+            <button class="btn-table-edit" onclick="openEditModal(${Number(r.rowIndex)})"><i class="fas fa-edit"></i> Edit</button>
+            <button class="btn-table-delete" onclick="handleDeleteRow(${Number(r.rowIndex)})"><i class="fas fa-trash"></i> Padam</button>
           </td>
         `;
         tb.appendChild(tr);
@@ -1236,6 +1444,7 @@
     }
 
     function openAddModal() {
+      crudTarget = 'sheet';
       isEditing = false;
       document.getElementById('crudModalTitle').innerText = `Tambah Rekod: ${document.getElementById('sheetSelector').value}`;
       document.getElementById('editRowIndex').value = "";
@@ -1244,6 +1453,7 @@
     }
 
     function openEditModal(rowIndex) {
+      crudTarget = 'sheet';
       isEditing = true;
       document.getElementById('crudModalTitle').innerText = `Kemas Kini Baris ${rowIndex}`;
       document.getElementById('editRowIndex').value = rowIndex;
@@ -1255,18 +1465,19 @@
     // ========================================================
     // PEMBINA BORANG DINAMIK
     // ========================================================
-    function buildDynamicForm(values = null) {
+    function buildDynamicForm(values = null, overrideHeaders = null, overrideDbKey = null, overrideSheetName = null) {
       const container = document.getElementById('dynamicFormFields');
       container.innerHTML = '';
       
-      const dbKey = document.getElementById('dbSelector').value;
-      const sheetName = (document.getElementById('sheetSelector').value || "").toLowerCase().trim();
+      const dbKey = overrideDbKey || document.getElementById('dbSelector').value;
+      const sheetName = (overrideSheetName || document.getElementById('sheetSelector').value || "").toLowerCase().trim();
+      const headersToUse = overrideHeaders || currentHeaders;
       
       const isDataMurid = (dbKey === "db_sekolah" && sheetName === "data murid");
       const isDataGuru = (dbKey === "db_sekolah" && sheetName === "data guru");
       const isJawatankuasaKelas = (dbKey === "hem" && sheetName === "jawatankuasa kelas");
 
-      currentHeaders.forEach((h, idx) => {
+      headersToUse.forEach((h, idx) => {
         const val = values ? (values[idx] || '') : '';
         const hUpper = (h || "").toUpperCase().trim();
         const div = document.createElement('div');
@@ -1333,20 +1544,20 @@
         if (isDropdown && optList.length > 0) {
           let optionsHtml = '<option value="">-- Pilih --</option>';
           optList.forEach(opt => {
-            const isSel = (opt.trim().toLowerCase() === val.trim().toLowerCase()) ? 'selected' : '';
-            optionsHtml += `<option value="${opt}" ${isSel}>${opt}</option>`;
+            const isSel = (opt.trim().toLowerCase() === val.toString().trim().toLowerCase()) ? 'selected' : '';
+            optionsHtml += `<option value="${esc(opt)}" ${isSel}>${esc(opt)}</option>`;
           });
 
           div.innerHTML = `
-            <label class="form-label">${h} <span style="color:var(--neon-cyan); font-size:0.75rem;">${sourceLabel}</span></label>
+            <label class="form-label">${esc(h)} <span style="color:var(--neon-cyan); font-size:0.75rem;">${esc(sourceLabel)}</span></label>
             <select class="form-control crud-input" data-col="${idx}">
               ${optionsHtml}
             </select>
           `;
         } else {
           div.innerHTML = `
-            <label class="form-label">${h}</label>
-            <input type="text" class="form-control crud-input" data-col="${idx}" value="${val}">
+            <label class="form-label">${esc(h)}</label>
+            <input type="text" class="form-control crud-input" data-col="${idx}" value="${esc(val)}">
           `;
         }
 
@@ -1357,8 +1568,8 @@
     async function handleCrudSubmit(e) {
       e.preventDefault();
       const btn = document.getElementById('btnSaveCrud');
-      const dbKey = document.getElementById('dbSelector').value;
-      const sheetName = document.getElementById('sheetSelector').value;
+      const dbKey = (crudTarget === 'murid') ? 'db_sekolah' : document.getElementById('dbSelector').value;
+      const sheetName = (crudTarget === 'murid') ? 'Data Murid' : document.getElementById('sheetSelector').value;
       const rowIndex = document.getElementById('editRowIndex').value;
 
       const inputs = document.querySelectorAll('.crud-input');
@@ -1372,9 +1583,9 @@
         const res = await fetch(APPS_SCRIPT_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
+          body: JSON.stringify(SemanesSecurity.withAuthPayload({
             action: action, dbKey: dbKey, sheetName: sheetName, rowIndex: rowIndex, rowData: rowData
-          })
+          }))
         });
         const result = await res.json();
         btn.disabled = false;
@@ -1383,7 +1594,11 @@
         if (result.success) {
           showToast(isEditing ? "Rekod dikemas kini!" : "Rekod baharu ditambah!");
           closeModal('crudModal');
-          fetchCurrentSheetData(sheetName);
+          if (crudTarget === 'murid') {
+            fetchMuridCardData();
+          } else {
+            fetchCurrentSheetData(sheetName);
+          }
         } else {
           showToast("Ralat: " + result.message, true);
         }
@@ -1403,7 +1618,7 @@
         const res = await fetch(APPS_SCRIPT_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'admin_delete_row', dbKey: dbKey, sheetName: sheetName, rowIndex: rowIndex })
+          body: JSON.stringify(SemanesSecurity.withAuthPayload({ action: 'admin_delete_row', dbKey: dbKey, sheetName: sheetName, rowIndex: rowIndex }))
         });
         const result = await res.json();
         if (result.success) {
@@ -1438,7 +1653,7 @@
         const res = await fetch(APPS_SCRIPT_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'admin_naik_tahun_murid' })
+          body: JSON.stringify(SemanesSecurity.withAuthPayload({ action: 'admin_naik_tahun_murid' }))
         });
         const result = await res.json();
         btn.disabled = false;
@@ -1446,7 +1661,7 @@
 
         if (result.success) {
           alert(result.message);
-          fetchCurrentSheetData("Data Murid");
+          fetchMuridCardData();
         } else {
           showToast("Ralat: " + result.message, true);
         }
@@ -1530,10 +1745,10 @@
           const res = await fetch(APPS_SCRIPT_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({
+            body: JSON.stringify(SemanesSecurity.withAuthPayload({
               action: 'admin_upload_csv_murid',
               csvRows: parsedRows
-            })
+            }))
           });
 
           const result = await res.json();
@@ -1543,7 +1758,7 @@
           if (result.success) {
             alert(result.message);
             closeModal('csvMuridModal');
-            fetchCurrentSheetData("Data Murid");
+            fetchMuridCardData();
           } else {
             showToast("Ralat muat naik CSV: " + result.message, true);
           }

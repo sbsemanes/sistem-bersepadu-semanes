@@ -6,6 +6,80 @@ const SUPABASE_ANON_KEY = "sb_publishable_3XOU28DbsPvHdHJ4fMGq5w_U_9cyFDn";
 
 window.supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+window.SemanesSecurity = {
+  escapeHtml(value) {
+    if (value === null || value === undefined) return "";
+    return String(value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;")
+      .replace(/`/g, "&#96;");
+  },
+
+  sanitizeUrl(url, allowRelative = true) {
+    if (url === null || url === undefined) return "#";
+    const raw = String(url).trim();
+    if (!raw || raw === "#") return "#";
+    if (allowRelative && (raw.startsWith("./") || raw.startsWith("../") || raw.startsWith("/"))) {
+      return raw.startsWith("//") ? "#" : raw;
+    }
+    try {
+      const parsed = new URL(raw, window.location.origin);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        return raw;
+      }
+    } catch (e) {}
+    return "#";
+  },
+
+  sanitizeImageUrl(url) {
+    if (url === null || url === undefined) return "";
+    const raw = String(url).trim();
+    if (!raw) return "";
+    if (/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/i.test(raw)) {
+      return raw;
+    }
+    try {
+      const parsed = new URL(raw, window.location.origin);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        return raw;
+      }
+    } catch (e) {}
+    return "";
+  },
+
+  safeCsvCell(value) {
+    const str = (value === null || value === undefined) ? "" : String(value);
+    const neutralized = /^[=+\-@\t\r]/.test(str) ? "'" + str : str;
+    return `"${neutralized.replace(/"/g, '""')}"`;
+  },
+
+  validateFile(file, { maxBytes = 10 * 1024 * 1024, imageOnly = false } = {}) {
+    if (!file) return { valid: true };
+    if (file.size > maxBytes) {
+      const maxMb = Math.round(maxBytes / (1024 * 1024));
+      return { valid: false, message: `Saiz fail "${file.name}" melebihi had ${maxMb}MB.` };
+    }
+    if (file.type && file.type.startsWith("image/")) {
+      return { valid: true };
+    }
+    const allowedExt = imageOnly
+      ? /\.(jpe?g|png|gif|webp|heic|heif)$/i
+      : /\.(pdf|docx?|xlsx?|pptx?|jpe?g|png|gif|webp|heic|heif|txt|csv)$/i;
+    if (!allowedExt.test(file.name || "")) {
+      return { valid: false, message: `Jenis fail "${file.name}" tidak dibenarkan.` };
+    }
+    return { valid: true };
+  },
+
+  withAuthPayload(payload = {}) {
+    const token = window.SemanesAuth ? window.SemanesAuth.getToken() : null;
+    return Object.assign({}, payload, { token });
+  }
+};
+
 window.SemanesAuth = {
   getToken() {
     return sessionStorage.getItem("semanes_token") || localStorage.getItem("semanes_token") || null;
@@ -40,11 +114,20 @@ window.SemanesAuth = {
   },
 
   clearSession() {
-    sessionStorage.removeItem("semanes_token");
-    sessionStorage.removeItem("semanes_user");
-    localStorage.removeItem("semanes_token");
-    localStorage.removeItem("semanes_user");
-    localStorage.removeItem("semanes_remembered_user");
+    const clearPrefixed = (storage) => {
+      try {
+        const keys = [];
+        for (let i = 0; i < storage.length; i++) {
+          const k = storage.key(i);
+          if (k && (k.startsWith("semanes_") || k.startsWith("trec_"))) {
+            keys.push(k);
+          }
+        }
+        keys.forEach(k => storage.removeItem(k));
+      } catch (e) {}
+    };
+    clearPrefixed(sessionStorage);
+    clearPrefixed(localStorage);
   },
 
   async login(username, password, remember = false) {
@@ -69,7 +152,7 @@ window.SemanesAuth = {
     }
     try {
       const { data, error } = await window.supabaseClient.rpc("semak_sesi", { p_token: token });
-      if (error || !data || !data.valid) {
+      if (error || !data || !data.valid || !data.user) {
         this.clearSession();
         window.location.href = loginPath;
         return null;
@@ -85,7 +168,9 @@ window.SemanesAuth = {
       return data.user;
     } catch (e) {
       console.warn("Gagal mengesahkan sesi dengan pelayan:", e);
-      return this.getUser();
+      this.clearSession();
+      window.location.href = loginPath;
+      return null;
     }
   },
 

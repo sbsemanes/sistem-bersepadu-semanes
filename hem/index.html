@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Pengurusan Hal Ehwal Murid - SK Mantin</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -418,14 +419,51 @@
     .report-table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
     .report-table td, .report-table th { border: 1px solid #000; padding: 6px 10px; font-size: 0.85rem; }
     .report-table th { background: #f1f5f9; width: 28%; text-align: left; }
-    .report-images { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
-    .report-images img { width: 100%; height: 160px; object-fit: cover; border: 1px solid #ccc; border-radius: 4px; display: block; }
+    .report-images { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+    .report-img-slot { border: 1px solid #cbd5e1; border-radius: 6px; min-height: 150px; height: 180px; padding: 4px; background: #f8fafc; display: flex; align-items: center; justify-content: center; overflow: hidden; color: #94a3b8; font-size: 0.78rem; font-weight: 600; }
+    .report-images img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; display: block; }
 
     @media print {
-      body * { visibility: hidden; }
-      #printableArea, #printableArea * { visibility: visible; }
-      #printableArea { position: absolute; left: 0; top: 0; width: 100%; }
-      .no-print { display: none !important; }
+      @page { size: A4 portrait; margin: 12mm; }
+      html, body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        min-height: auto !important;
+        height: auto !important;
+        overflow: visible !important;
+      }
+      .container, .toast-msg, .no-print {
+        display: none !important;
+      }
+      .modal-overlay {
+        position: static !important;
+        background: #ffffff !important;
+        backdrop-filter: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow: visible !important;
+        height: auto !important;
+      }
+      .modal-box {
+        position: static !important;
+        background: #ffffff !important;
+        border: none !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        max-width: 100% !important;
+        max-height: none !important;
+        overflow: visible !important;
+        animation: none !important;
+      }
+      #printableArea {
+        position: static !important;
+        width: 100% !important;
+        color: #000000 !important;
+      }
       .report-images img { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     }
 
@@ -1463,13 +1501,13 @@
 
   <script>
     const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxTE9UTsdG9r3rVshi-RCKNgWstlN6q1FYxjtIRGWod3eiQodExwLcehFArCT_ZJcGY5w/exec";
+    const esc = (v) => SemanesSecurity.escapeHtml(v);
 
-    const activeUser = SemanesAuth.getUser();
+    let activeUser = SemanesAuth.getUser();
     if (!activeUser || !SemanesAuth.getToken()) {
       window.location.href = "../login.html";
     } else {
       document.getElementById("navUserNama").innerText = activeUser.nama || "Guru SK Mantin";
-      SemanesAuth.verify(false, "../login.html");
     }
 
     let globalHemData = null;
@@ -1577,9 +1615,9 @@
             <div class="murid-picker-item ${isChecked ? 'checked' : ''}" onclick="toggleMuridCheck(${idx})">
               <span class="murid-picker-name">
                 <input type="checkbox" ${isChecked ? 'checked' : ''} style="cursor:pointer; accent-color:var(--neon-red);" onclick="event.stopPropagation(); toggleMuridCheck(${idx});">
-                ${m.nama}
+                ${esc(m.nama)}
               </span>
-              <span class="murid-picker-meta">${m.tahun} ${m.kelas}</span>
+              <span class="murid-picker-meta">${esc(m.tahun)} ${esc(m.kelas)}</span>
             </div>
           `;
         }
@@ -1626,7 +1664,7 @@
           const tag = document.createElement('span');
           tag.className = 'murid-tag';
           tag.innerHTML = `
-            ${m.nama} (${m.tahun} ${m.kelas})
+            ${esc(m.nama)} (${esc(m.tahun)} ${esc(m.kelas)})
             <span class="murid-tag-remove" onclick="removeSelectedMurid(${idx})">×</span>
           `;
           box.appendChild(tag);
@@ -1704,9 +1742,9 @@
             <div class="murid-picker-item ${isChecked ? 'checked' : ''}" onclick="togglePengawasCheck(${idx})">
               <span class="murid-picker-name">
                 <input type="checkbox" ${isChecked ? 'checked' : ''} style="cursor:pointer; accent-color:var(--neon-red);" onclick="event.stopPropagation(); togglePengawasCheck(${idx});">
-                ${m.nama}
+                ${esc(m.nama)}
               </span>
-              <span class="murid-picker-meta">${m.tahun} ${m.kelas}</span>
+              <span class="murid-picker-meta">${esc(m.tahun)} ${esc(m.kelas)}</span>
             </div>
           `;
         }
@@ -1745,7 +1783,7 @@
           const tag = document.createElement('span');
           tag.className = 'murid-tag';
           tag.innerHTML = `
-            ${m.nama} (${m.tahun} ${m.kelas})
+            ${esc(m.nama)} (${esc(m.tahun)} ${esc(m.kelas)})
             <span class="murid-tag-remove" onclick="removeSelectedPengawas(${idx})">×</span>
           `;
           box.appendChild(tag);
@@ -1787,7 +1825,7 @@
         const res = await fetch(APPS_SCRIPT_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'simpan_pengawas', formData })
+          body: JSON.stringify(SemanesSecurity.withAuthPayload({ action: 'simpan_pengawas', formData }))
         });
         const result = await res.json();
         btn.disabled = false;
@@ -1826,10 +1864,10 @@
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td>${idx + 1}</td>
-          <td style="font-weight:700;">${r.nama || '-'}</td>
-          <td>${r.tahun || '-'}</td>
-          <td>${r.kelas || '-'}</td>
-          <td><strong style="color:var(--neon-accent);">${r.jawatan || '-'}</strong></td>
+          <td style="font-weight:700;">${esc(r.nama || '-')}</td>
+          <td>${esc(r.tahun || '-')}</td>
+          <td>${esc(r.kelas || '-')}</td>
+          <td><strong style="color:var(--neon-accent);">${esc(r.jawatan || '-')}</strong></td>
         `;
         tb.appendChild(tr);
       });
@@ -1849,10 +1887,10 @@
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td>${idx + 1}</td>
-          <td style="font-weight:700;">${r.nama || '-'}</td>
-          <td>${r.tahun || '-'}</td>
-          <td>${r.kelas || '-'}</td>
-          <td><strong style="color:var(--neon-accent);">${r.jawatan || '-'}</strong></td>
+          <td style="font-weight:700;">${esc(r.nama || '-')}</td>
+          <td>${esc(r.tahun || '-')}</td>
+          <td>${esc(r.kelas || '-')}</td>
+          <td><strong style="color:var(--neon-accent);">${esc(r.jawatan || '-')}</strong></td>
         `;
         tb.appendChild(tr);
       });
@@ -1899,21 +1937,44 @@
     function fileToBase64(file) {
       return new Promise((resolve, reject) => {
         if (!file) { resolve(null); return; }
+        const check = SemanesSecurity.validateFile(file, { maxBytes: 15 * 1024 * 1024 });
+        if (!check.valid) { reject(new Error(check.message)); return; }
         const reader = new FileReader();
         reader.onload = () => {
           const raw = reader.result;
-          resolve({
-            name: file.name,
-            type: file.type,
-            base64: raw.split(',')[1]
-          });
+          if (file.type && file.type.startsWith('image/')) {
+            const img = new Image();
+            img.onload = () => {
+              const maxDim = 1200;
+              let w = img.width, h = img.height;
+              if (w > maxDim || h > maxDim) {
+                if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+                else { w = Math.round((w * maxDim) / h); h = maxDim; }
+              }
+              const canvas = document.createElement('canvas');
+              canvas.width = w; canvas.height = h;
+              canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+              const compressed = canvas.toDataURL('image/jpeg', 0.8);
+              resolve({ name: file.name.replace(/\.[^.]+$/, '.jpg'), type: 'image/jpeg', base64: compressed.split(',')[1] });
+            };
+            img.onerror = () => resolve({ name: file.name, type: file.type, base64: raw.split(',')[1] });
+            img.src = raw;
+          } else {
+            resolve({ name: file.name, type: file.type, base64: raw.split(',')[1] });
+          }
         };
         reader.onerror = err => reject(err);
         reader.readAsDataURL(file);
       });
     }
 
-    window.addEventListener('load', fetchHemData);
+    window.addEventListener('load', async () => {
+      const verified = await SemanesAuth.verify(false, "../login.html");
+      if (!verified) return;
+      activeUser = verified;
+      document.getElementById("navUserNama").innerText = activeUser.nama || "Guru SK Mantin";
+      fetchHemData();
+    });
 
     const CACHE_KEY_LOCAL = "semanes_hem_cache";
 
@@ -1986,11 +2047,12 @@
       (data.efail || []).forEach(item => {
         const a = document.createElement('a');
         a.className = 'sub-card';
-        a.href = item.link || '#';
+        a.href = SemanesSecurity.sanitizeUrl(item.link);
         a.target = '_blank';
+        a.rel = 'noopener noreferrer';
         a.innerHTML = `
           <div class="sub-card-icon"><i class="fas fa-folder"></i></div>
-          <div class="sub-card-title">${item.perkara}</div>
+          <div class="sub-card-title">${esc(item.perkara)}</div>
         `;
         efailBox.appendChild(a);
       });
@@ -2159,12 +2221,12 @@
       list.forEach(r => {
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td>${r.sesiPersekolahan || '-'}</td>
-          <td><strong style="color:var(--neon-accent);">${r.jawatan || '-'}</strong></td>
-          <td>${r.tahun || '-'}</td>
-          <td>${r.kelas || '-'}</td>
-          <td style="font-weight:700;">${r.nama || '-'}</td>
-          <td style="font-size:0.8rem; color:var(--text-muted);">${r.timestamp || '-'}</td>
+          <td>${esc(r.sesiPersekolahan || '-')}</td>
+          <td><strong style="color:var(--neon-accent);">${esc(r.jawatan || '-')}</strong></td>
+          <td>${esc(r.tahun || '-')}</td>
+          <td>${esc(r.kelas || '-')}</td>
+          <td style="font-weight:700;">${esc(r.nama || '-')}</td>
+          <td style="font-size:0.8rem; color:var(--text-muted);">${esc(r.timestamp || '-')}</td>
         `;
         tb.appendChild(tr);
       });
@@ -2209,7 +2271,7 @@
         const res = await fetch(APPS_SCRIPT_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'simpan_jawatankuasa_kelas', formData })
+          body: JSON.stringify(SemanesSecurity.withAuthPayload({ action: 'simpan_jawatankuasa_kelas', formData }))
         });
         const result = await res.json();
         btn.disabled = false;
@@ -2240,15 +2302,16 @@
       }
       list.forEach(r => {
         const tr = document.createElement('tr');
+        const safeUrl = r.url ? SemanesSecurity.sanitizeUrl(r.url) : '';
         tr.innerHTML = `
-          <td>${r.sesi || '-'}</td>
-          <td><strong>${r.unit || '-'}</strong></td>
-          <td><span class="badge-no-fail">${r.noFail || '-'}</span></td>
-          <td>${r.namaDokumen || '-'}</td>
-          <td>${r.kategori ? `<span style="font-size:0.8rem; color:var(--text-muted);">${r.kategori}</span>` : '-'}</td>
-          <td>${r.dimuatNaikOleh || '-'}</td>
+          <td>${esc(r.sesi || '-')}</td>
+          <td><strong>${esc(r.unit || '-')}</strong></td>
+          <td><span class="badge-no-fail">${esc(r.noFail || '-')}</span></td>
+          <td>${esc(r.namaDokumen || '-')}</td>
+          <td>${r.kategori ? `<span style="font-size:0.8rem; color:var(--text-muted);">${esc(r.kategori)}</span>` : '-'}</td>
+          <td>${esc(r.dimuatNaikOleh || '-')}</td>
           <td style="text-align:center;">
-            ${r.url ? `<a href="${r.url}" target="_blank" class="btn-link-file"><i class="fas fa-external-link-alt"></i> Buka Fail</a>` : '<span style="color:#94a3b8;">-</span>'}
+            ${safeUrl && safeUrl !== '#' ? `<a href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer" class="btn-link-file"><i class="fas fa-external-link-alt"></i> Buka Fail</a>` : '<span style="color:#94a3b8;">-</span>'}
           </td>
         `;
         tb.appendChild(tr);
@@ -2282,13 +2345,14 @@
       }
       list.forEach(r => {
         const tr = document.createElement('tr');
+        const safeUrl = r.url ? SemanesSecurity.sanitizeUrl(r.url) : '';
         tr.innerHTML = `
-          <td>${r.sesi || '-'}</td>
-          <td><strong style="color:var(--neon-accent);">${r.unit || '-'}</strong></td>
-          <td style="font-weight:600;">${r.tajuk || '-'}</td>
-          <td>${r.disediakanOleh || '-'}</td>
+          <td>${esc(r.sesi || '-')}</td>
+          <td><strong style="color:var(--neon-accent);">${esc(r.unit || '-')}</strong></td>
+          <td style="font-weight:600;">${esc(r.tajuk || '-')}</td>
+          <td>${esc(r.disediakanOleh || '-')}</td>
           <td style="text-align:center;">
-            ${r.url ? `<a href="${r.url}" target="_blank" class="btn-link-file"><i class="fas fa-file-pdf"></i> Buka OPR</a>` : '<span style="color:#94a3b8;">-</span>'}
+            ${safeUrl && safeUrl !== '#' ? `<a href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer" class="btn-link-file"><i class="fas fa-file-pdf"></i> Buka OPR</a>` : '<span style="color:#94a3b8;">-</span>'}
           </td>
         `;
         tb.appendChild(tr);
@@ -2320,13 +2384,13 @@
       list.forEach(item => {
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td>${item.tarikh || '-'}</td>
-          <td>Minggu ${item.minggu || '-'}</td>
-          <td>${item.sesi || '-'}</td>
-          <td>Kumpulan ${item.kumpulan || '-'}</td>
-          <td>${item.pelapor || '-'}</td>
+          <td>${esc(item.tarikh || '-')}</td>
+          <td>Minggu ${esc(item.minggu || '-')}</td>
+          <td>${esc(item.sesi || '-')}</td>
+          <td>Kumpulan ${esc(item.kumpulan || '-')}</td>
+          <td>${esc(item.pelapor || '-')}</td>
           <td style="text-align:center;">
-            <button class="btn-link-file" onclick="viewBertugasDetails(${item.id})">
+            <button class="btn-link-file" onclick="viewBertugasDetails(${Number(item.id)})">
               <i class="fas fa-eye"></i> Buka / Print
             </button>
           </td>
@@ -2354,13 +2418,13 @@
       list.forEach(item => {
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td>${item.tarikh || '-'}</td>
-          <td><span style="font-weight:700; color:var(--neon-accent);">${item.unit}</span></td>
-          <td style="font-weight:600;">${item.tajuk}</td>
-          <td>${item.peringkat || '-'}</td>
-          <td>${item.pelapor || '-'}</td>
+          <td>${esc(item.tarikh || '-')}</td>
+          <td><span style="font-weight:700; color:var(--neon-accent);">${esc(item.unit)}</span></td>
+          <td style="font-weight:600;">${esc(item.tajuk)}</td>
+          <td>${esc(item.peringkat || '-')}</td>
+          <td>${esc(item.pelapor || '-')}</td>
           <td style="text-align:center;">
-            <button class="btn-link-file" onclick="viewUnitDetails(${item.id})">
+            <button class="btn-link-file" onclick="viewUnitDetails(${Number(item.id)})">
               <i class="fas fa-eye"></i> Buka / Print
             </button>
           </td>
@@ -2385,13 +2449,14 @@
       }
       list.forEach(r => {
         const tr = document.createElement('tr');
+        const safeUrl = r.urlFail ? SemanesSecurity.sanitizeUrl(r.urlFail) : '';
         tr.innerHTML = `
-          <td>${r.sesiPersekolahan}</td>
-          <td>${r.sesi}</td>
-          <td>Minggu ${r.minggu}</td>
-          <td>Kumpulan ${r.kumpulan}</td>
+          <td>${esc(r.sesiPersekolahan)}</td>
+          <td>${esc(r.sesi)}</td>
+          <td>Minggu ${esc(r.minggu)}</td>
+          <td>Kumpulan ${esc(r.kumpulan)}</td>
           <td style="text-align:center;">
-            ${r.urlFail ? `<a href="${r.urlFail}" target="_blank" class="btn-link-file"><i class="fas fa-file-alt"></i> Buka Jadual</a>` : '-'}
+            ${safeUrl && safeUrl !== '#' ? `<a href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer" class="btn-link-file"><i class="fas fa-file-alt"></i> Buka Jadual</a>` : '-'}
           </td>
         `;
         tb.appendChild(tr);
@@ -2415,12 +2480,12 @@
       list.forEach(r => {
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td>${r.tarikh}</td>
-          <td style="font-weight:700;">${r.namaMurid}</td>
-          <td>${r.tahun} ${r.kelas}</td>
-          <td>${r.kesalahan}</td>
-          <td>${r.tindakan}</td>
-          <td>${r.pelapor}</td>
+          <td>${esc(r.tarikh)}</td>
+          <td style="font-weight:700;">${esc(r.namaMurid)}</td>
+          <td>${esc(r.tahun)} ${esc(r.kelas)}</td>
+          <td>${esc(r.kesalahan)}</td>
+          <td>${esc(r.tindakan)}</td>
+          <td>${esc(r.pelapor)}</td>
         `;
         tb.appendChild(tr);
       });
@@ -2462,7 +2527,7 @@
         const res = await fetch(APPS_SCRIPT_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload)
+          body: JSON.stringify(SemanesSecurity.withAuthPayload(payload))
         });
         const result = await res.json();
         btn.disabled = false;
@@ -2516,7 +2581,7 @@
         const res = await fetch(APPS_SCRIPT_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload)
+          body: JSON.stringify(SemanesSecurity.withAuthPayload(payload))
         });
         const result = await res.json();
         btn.disabled = false;
@@ -2568,7 +2633,7 @@
         const res = await fetch(APPS_SCRIPT_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'simpan_laporan_bertugas', formData })
+          body: JSON.stringify(SemanesSecurity.withAuthPayload({ action: 'simpan_laporan_bertugas', formData }))
         });
         const result = await res.json();
         btn.disabled = false;
@@ -2623,7 +2688,7 @@
         const res = await fetch(APPS_SCRIPT_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'simpan_laporan_unit', formData })
+          body: JSON.stringify(SemanesSecurity.withAuthPayload({ action: 'simpan_laporan_unit', formData }))
         });
         const result = await res.json();
         btn.disabled = false;
@@ -2663,7 +2728,7 @@
         const res = await fetch(APPS_SCRIPT_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'simpan_jadual_bertugas', formData })
+          body: JSON.stringify(SemanesSecurity.withAuthPayload({ action: 'simpan_jadual_bertugas', formData }))
         });
         const result = await res.json();
         btn.disabled = false;
@@ -2718,7 +2783,7 @@
         const res = await fetch(APPS_SCRIPT_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'simpan_salah_laku', formData })
+          body: JSON.stringify(SemanesSecurity.withAuthPayload({ action: 'simpan_salah_laku', formData }))
         });
         const result = await res.json();
         btn.disabled = false;
@@ -2754,15 +2819,15 @@
 
       const tb = document.getElementById('rptTableContent');
       tb.innerHTML = `
-        <tr><th>TARIKH</th><td>${item.tarikh}</td></tr>
-        <tr><th>KUMPULAN BERTUGAS</th><td>Kumpulan ${item.kumpulan}</td></tr>
-        <tr><th>HEBAHAN PAGI / PETANG</th><td style="white-space:pre-wrap;">${item.pagiPetang || 'Tiada'}</td></tr>
-        <tr><th>HEBAHAN LEPAS REHAT</th><td style="white-space:pre-wrap;">${item.lepasRehat || 'Tiada'}</td></tr>
-        <tr><th>DISIPLIN MURID</th><td>${item.disiplin || 'Terkawal'}</td></tr>
-        <tr><th>TANDAS BLOK A & B</th><td>Blok A: <b>${item.tandasA || '-'}</b> | Blok B: <b>${item.tandasB || '-'}</b></td></tr>
-        <tr><th>LONGKANG BLOK A, B & C</th><td>Blok A: <b>${item.longkangA || '-'}</b> | Blok B: <b>${item.longkangB || '-'}</b> | Blok C: <b>${item.longkangC || '-'}</b></td></tr>
-        <tr><th>KAWASAN SEKITAR</th><td>Blok A&D: <b>${item.kawasanAD || '-'}</b> | Blok B: <b>${item.kawasanB || '-'}</b> | Blok C&E: <b>${item.kawasanCE || '-'}</b></td></tr>
-        <tr><th>HAL-HAL LAIN</th><td style="white-space:pre-wrap;">${item.halLain || 'Tiada'}</td></tr>
+        <tr><th>TARIKH</th><td>${esc(item.tarikh)}</td></tr>
+        <tr><th>KUMPULAN BERTUGAS</th><td>Kumpulan ${esc(item.kumpulan)}</td></tr>
+        <tr><th>HEBAHAN PAGI / PETANG</th><td style="white-space:pre-wrap;">${esc(item.pagiPetang || 'Tiada')}</td></tr>
+        <tr><th>HEBAHAN LEPAS REHAT</th><td style="white-space:pre-wrap;">${esc(item.lepasRehat || 'Tiada')}</td></tr>
+        <tr><th>DISIPLIN MURID</th><td>${esc(item.disiplin || 'Terkawal')}</td></tr>
+        <tr><th>TANDAS BLOK A & B</th><td>Blok A: <b>${esc(item.tandasA || '-')}</b> | Blok B: <b>${esc(item.tandasB || '-')}</b></td></tr>
+        <tr><th>LONGKANG BLOK A, B & C</th><td>Blok A: <b>${esc(item.longkangA || '-')}</b> | Blok B: <b>${esc(item.longkangB || '-')}</b> | Blok C: <b>${esc(item.longkangC || '-')}</b></td></tr>
+        <tr><th>KAWASAN SEKITAR</th><td>Blok A&D: <b>${esc(item.kawasanAD || '-')}</b> | Blok B: <b>${esc(item.kawasanB || '-')}</b> | Blok C&E: <b>${esc(item.kawasanCE || '-')}</b></td></tr>
+        <tr><th>HAL-HAL LAIN</th><td style="white-space:pre-wrap;">${esc(item.halLain || 'Tiada')}</td></tr>
       `;
 
       openModal('viewReportModal');
@@ -2777,37 +2842,59 @@
       document.getElementById('rptPelaporName').innerText = item.pelapor || 'Guru SK Mantin';
 
       const tb = document.getElementById('rptTableContent');
+      const safeBahan = item.bahanPautan ? SemanesSecurity.sanitizeUrl(item.bahanPautan) : '';
       tb.innerHTML = `
-        <tr><th>UNIT HEM</th><td style="font-weight:700;">${item.unit}</td></tr>
-        <tr><th>TAJUK PROGRAM</th><td style="font-weight:700;">${item.tajuk}</td></tr>
-        <tr><th>TARIKH & MASA</th><td>${item.tarikh} ${item.masa ? `(${item.masa})` : ''}</td></tr>
-        <tr><th>TEMPAT</th><td>${item.tempat}</td></tr>
-        <tr><th>PERINGKAT</th><td>${item.peringkat}</td></tr>
-        <tr><th>PENGLIBATAN</th><td>Murid: ${item.bilMurid || '0'} orang | Guru: ${item.bilGuru || '0'} orang</td></tr>
-        <tr><th>OBJEKTIF</th><td style="white-space:pre-wrap;">${item.objektif}</td></tr>
-        <tr><th>RINGKASAN AKTIVITI</th><td style="white-space:pre-wrap;">${item.aktiviti}</td></tr>
-        <tr><th>ISU & CADANGAN</th><td style="white-space:pre-wrap;">${item.isu || 'Tiada'}</td></tr>
-        <tr><th>PAUTAN BAHAN</th><td>${item.bahanPautan ? `<a href="${item.bahanPautan}" target="_blank">${item.bahanPautan}</a>` : 'Tiada'}</td></tr>
+        <tr><th>UNIT HEM</th><td style="font-weight:700;">${esc(item.unit)}</td></tr>
+        <tr><th>TAJUK PROGRAM</th><td style="font-weight:700;">${esc(item.tajuk)}</td></tr>
+        <tr><th>TARIKH & MASA</th><td>${esc(item.tarikh)} ${item.masa ? `(${esc(item.masa)})` : ''}</td></tr>
+        <tr><th>TEMPAT</th><td>${esc(item.tempat)}</td></tr>
+        <tr><th>PERINGKAT</th><td>${esc(item.peringkat)}</td></tr>
+        <tr><th>PENGLIBATAN</th><td>Murid: ${esc(item.bilMurid || '0')} orang | Guru: ${esc(item.bilGuru || '0')} orang</td></tr>
+        <tr><th>OBJEKTIF</th><td style="white-space:pre-wrap;">${esc(item.objektif)}</td></tr>
+        <tr><th>RINGKASAN AKTIVITI</th><td style="white-space:pre-wrap;">${esc(item.aktiviti)}</td></tr>
+        <tr><th>ISU & CADANGAN</th><td style="white-space:pre-wrap;">${esc(item.isu || 'Tiada')}</td></tr>
+        <tr><th>PAUTAN BAHAN</th><td>${safeBahan && safeBahan !== '#' ? `<a href="${esc(safeBahan)}" target="_blank" rel="noopener noreferrer">${esc(item.bahanPautan)}</a>` : 'Tiada'}</td></tr>
       `;
 
       const imgBox = document.getElementById('rptImagesContainer');
       imgBox.innerHTML = '';
-      const imgs = [item.gambar1, item.gambar2, item.gambar3].filter(g => g && g.startsWith('http'));
+      document.getElementById('rptImagesWrap').style.display = 'block';
+      const imgs = [item.gambar1, item.gambar2, item.gambar3].map(g => {
+        if (!g) return '';
+        const s = String(g).trim();
+        return /^[-\w]{25,}$/.test(s) ? `https://drive.google.com/thumbnail?id=${s}&sz=w1000` : SemanesSecurity.sanitizeImageUrl(s);
+      });
 
-      if (imgs.length > 0) {
-        document.getElementById('rptImagesWrap').style.display = 'block';
-        imgs.forEach(url => {
+      [0, 1, 2].forEach(idx => {
+        const slot = document.createElement('div');
+        slot.className = 'report-img-slot';
+        const url = imgs[idx];
+        if (url) {
           const directImgUrl = formatDriveThumbnail(url);
           const im = document.createElement('img');
           im.src = directImgUrl;
-          im.alt = "Foto Laporan Aktiviti";
-          im.crossOrigin = "anonymous";
+          im.alt = `Foto Laporan Aktiviti ${idx + 1}`;
           im.referrerPolicy = "no-referrer";
-          imgBox.appendChild(im);
-        });
-      } else {
-        document.getElementById('rptImagesWrap').style.display = 'none';
-      }
+          const idMatch = url.match(/[-\w]{25,}/);
+          if (idMatch) {
+            im.onerror = function() {
+              if (!this.dataset.triedLh3) {
+                this.dataset.triedLh3 = '1';
+                this.src = `https://lh3.googleusercontent.com/d/${idMatch[0]}`;
+              } else if (!this.dataset.triedUc) {
+                this.dataset.triedUc = '1';
+                this.src = `https://drive.google.com/uc?export=view&id=${idMatch[0]}`;
+              } else {
+                slot.innerHTML = '<span>Gambar tidak dapat dimuatkan</span>';
+              }
+            };
+          }
+          slot.appendChild(im);
+        } else {
+          slot.innerHTML = '<span>Tiada Gambar</span>';
+        }
+        imgBox.appendChild(slot);
+      });
 
       openModal('viewReportModal');
     }

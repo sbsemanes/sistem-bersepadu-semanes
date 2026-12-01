@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Pangkalan Data Murid - SK Mantin</title>
 
   <!-- Favicon & Icons -->
@@ -764,14 +765,15 @@
 
   <script>
     const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwy0W5NuWBb_dXmBWB4wb5zQ8o-mBz0uvlSNDe7Lz5pVQSbBKaol8IP9e1qjgwrpVztlA/exec";
+    const esc = (v) => SemanesSecurity.escapeHtml(v);
+    const escWithBr = (v) => String(v || '').split(/<br\s*\/?>/i).map(s => esc(s)).join('<br>');
 
     // KAWALAN KESELAMATAN: WAJIB LOG MASUK SEBELUM BUKA
-    const activeUser = SemanesAuth.getUser();
+    let activeUser = SemanesAuth.getUser();
     if (!activeUser || !SemanesAuth.getToken()) {
       window.location.href = "../login.html";
     } else {
       document.getElementById("navUserNama").innerText = activeUser.nama || "Guru SK Mantin";
-      SemanesAuth.verify(false, "../login.html");
     }
 
     let globalMuridData = [];
@@ -789,7 +791,13 @@
     function openModal(id) { document.getElementById(id).style.display = 'flex'; }
     function closeModal(id) { document.getElementById(id).style.display = 'none'; }
 
-    window.addEventListener('load', () => fetchDataMurid(false));
+    window.addEventListener('load', async () => {
+      const verified = await SemanesAuth.verify(false, "../login.html");
+      if (!verified) return;
+      activeUser = verified;
+      document.getElementById("navUserNama").innerText = activeUser.nama || "Guru SK Mantin";
+      fetchDataMurid(false);
+    });
 
     // AMBIL DATA DARI APPS SCRIPT
     async function fetchDataMurid(forceRefresh = false) {
@@ -857,7 +865,7 @@
       const sKelas = document.getElementById('filterKelas').value.toLowerCase().trim();
 
       const filtered = globalMuridData.filter(m => {
-        const matchNama = !q || m.nama.toLowerCase().includes(q);
+        const matchNama = !q || (m.nama || '').toLowerCase().includes(q);
         const matchTahun = !sTahun || (m.tahun || '').toString().trim() === sTahun;
         const matchKelas = !sKelas || (m.kelas || '').toLowerCase().trim() === sKelas;
         return matchNama && matchTahun && matchKelas;
@@ -887,11 +895,12 @@
 
         // Avatar: Gambar atau Inisial
         let avatarHtml = '';
-        if (m.gambar && (m.gambar.startsWith('http') || m.gambar.startsWith('data:image'))) {
-          avatarHtml = `<img src="${m.gambar}" alt="${m.nama}" loading="lazy">`;
+        const safeImg = SemanesSecurity.sanitizeImageUrl(m.gambar);
+        if (safeImg) {
+          avatarHtml = `<img src="${esc(safeImg)}" alt="${esc(m.nama)}" loading="lazy" referrerpolicy="no-referrer">`;
         } else {
-          const initials = m.nama.split(' ').map(n => n[0]).slice(0, 2).join('');
-          avatarHtml = `<div class="avatar-initials">${initials}</div>`;
+          const initials = (m.nama || '').split(' ').map(n => n[0]).slice(0, 2).join('');
+          avatarHtml = `<div class="avatar-initials">${esc(initials)}</div>`;
         }
 
         const jkKelasStr = m.jawatankuasaKelas || 'Tiada';
@@ -905,8 +914,8 @@
           tasmikSectionHtml = `
             <div class="card-section-label"><i class="fas fa-book-quran"></i> Status Tasmik Semasa</div>
             <div class="tasmik-box">
-              <div class="tasmik-bacaan"><i class="fas fa-bookmark" style="font-size:0.8rem; margin-right:4px;"></i>${m.bacaan}</div>
-              <div class="tasmik-muka">Muka Surat: <b>${m.mukaSurat}</b></div>
+              <div class="tasmik-bacaan"><i class="fas fa-bookmark" style="font-size:0.8rem; margin-right:4px;"></i>${esc(m.bacaan)}</div>
+              <div class="tasmik-muka">Muka Surat: <b>${esc(m.mukaSurat)}</b></div>
             </div>
           `;
         }
@@ -915,8 +924,8 @@
           <div class="card-top">
             <div class="student-avatar">${avatarHtml}</div>
             <div class="student-info-main">
-              <div class="student-name" title="${m.nama}">${m.nama}</div>
-              <span class="student-class-badge"><i class="fas fa-graduation-cap"></i> Tahun ${m.tahun} ${m.kelas}</span>
+              <div class="student-name" title="${esc(m.nama)}">${esc(m.nama)}</div>
+              <span class="student-class-badge"><i class="fas fa-graduation-cap"></i> Tahun ${esc(m.tahun)} ${esc(m.kelas)}</span>
             </div>
           </div>
 
@@ -924,51 +933,52 @@
           <div class="koko-grid">
             <div class="koko-item">
               <span class="koko-item-label">Uniform</span>
-              <span class="koko-item-val" title="${m.uniform}">${m.uniform}</span>
+              <span class="koko-item-val" title="${esc(m.uniform)}">${esc(m.uniform)}</span>
             </div>
             <div class="koko-item">
               <span class="koko-item-label">Persatuan</span>
-              <span class="koko-item-val" title="${m.persatuan}">${m.persatuan}</span>
+              <span class="koko-item-val" title="${esc(m.persatuan)}">${esc(m.persatuan)}</span>
             </div>
             <div class="koko-item">
               <span class="koko-item-label">Sukan</span>
-              <span class="koko-item-val" title="${m.sukan}">${m.sukan}</span>
+              <span class="koko-item-val" title="${esc(m.sukan)}">${esc(m.sukan)}</span>
             </div>
             <div class="koko-item">
               <span class="koko-item-label">Rumah</span>
-              <span class="koko-item-val" title="${m.rumahSukan}">${m.rumahSukan}</span>
+              <span class="koko-item-val" title="${esc(m.rumahSukan)}">${esc(m.rumahSukan)}</span>
             </div>
           </div>
 
           <!-- BAHAGIAN KHAS JAWATANKUASA & PENCAPAIAN TAHUN SEMASA -->
-          <div class="card-section-label"><i class="fas fa-trophy"></i> Kepimpinan & Pencapaian (${currentTahunSemasa})</div>
+          <div class="card-section-label"><i class="fas fa-trophy"></i> Kepimpinan & Pencapaian (${esc(currentTahunSemasa)})</div>
           <div class="jk-achieve-box">
             <div class="jk-row">
               <span class="jk-label"><i class="fas fa-users-cog" style="color:var(--neon-yellow); margin-right:4px;"></i>JK Kelas:</span>
-              <span class="jk-val">${jkKelasStr}</span>
+              <span class="jk-val">${esc(jkKelasStr)}</span>
             </div>
             <div class="jk-row">
               <span class="jk-label"><i class="fas fa-user-shield" style="color:#10b981; margin-right:4px;"></i>Jawatan Murid:</span>
-              <span class="jk-val">${jawatanMuridStr}</span>
+              <span class="jk-val">${esc(jawatanMuridStr)}</span>
             </div>
             <div class="jk-row">
               <span class="jk-label"><i class="fas fa-medal" style="color:#a855f7; margin-right:4px;"></i>JK Koko:</span>
-              <span class="jk-val">${jkKokoStr}</span>
+              <span class="jk-val">${esc(jkKokoStr)}</span>
             </div>
             <div class="jk-row" style="flex-direction:column; gap:2px;">
               <span class="jk-label"><i class="fas fa-star" style="color:#0ea5e9; margin-right:4px;"></i>Pencapaian:</span>
-              <span class="jk-val" style="font-size:0.72rem; color:#cbd5e1;">${pencapaianStr}</span>
+              <span class="jk-val" style="font-size:0.72rem; color:#cbd5e1;">${escWithBr(pencapaianStr)}</span>
             </div>
           </div>
 
           ${tasmikSectionHtml}
 
           <div class="card-footer-action">
-            <button class="btn-card-view" onclick="viewStudentModal(${m.id})">
+            <button class="btn-card-view" data-id="${esc(m.id)}">
               <i class="fas fa-id-card"></i> Lihat & Cetak Profil
             </button>
           </div>
         `;
+        card.querySelector('.btn-card-view').addEventListener('click', () => viewStudentModal(m.id));
         container.appendChild(card);
       });
     }
@@ -999,8 +1009,9 @@
 
       // Paparan Gambar Murid di Tengah Atas
       const photoBox = document.getElementById('mPhotoContainer');
-      if (m.gambar && (m.gambar.startsWith('http') || m.gambar.startsWith('data:image'))) {
-        photoBox.innerHTML = `<img src="${m.gambar}" alt="${m.nama}">`;
+      const safeImg = SemanesSecurity.sanitizeImageUrl(m.gambar);
+      if (safeImg) {
+        photoBox.innerHTML = `<img src="${esc(safeImg)}" alt="${esc(m.nama)}" referrerpolicy="no-referrer">`;
       } else {
         photoBox.innerHTML = `<div class="print-photo-placeholder">Tiada Gambar</div>`;
       }
@@ -1009,7 +1020,7 @@
       document.getElementById('mJkKelas').innerText = m.jawatankuasaKelas || 'Tiada';
       document.getElementById('mJawatanMurid').innerText = m.jawatanMurid || 'Tiada';
       document.getElementById('mJkKoko').innerText = m.jawatankuasaKoko || 'Tiada';
-      document.getElementById('mPencapaian').innerHTML = m.laporanPencapaian || 'Tiada penyertaan direkodkan';
+      document.getElementById('mPencapaian').innerHTML = m.laporanPencapaian ? escWithBr(m.laporanPencapaian) : 'Tiada penyertaan direkodkan';
 
       // Kawalan Baris Tasmik: Hanya untuk Murid ISLAM
       const rowBacaan = document.getElementById('rowBacaanTasmik');
@@ -1036,8 +1047,12 @@
 
       let csv = "Nama Murid,Tahun,Kelas,Agama,Badan Beruniform,Kelab Persatuan,Sukan Permainan,Rumah Sukan,Jawatankuasa Kelas,Jawatan Murid,Jawatankuasa Kokurikulum,Rekod Pencapaian,Status Bacaan,Muka Surat\n";
       globalMuridData.forEach(m => {
-        const cleanPencapaian = (m.laporanPencapaian || '').replace(/<br>/g, '; ');
-        csv += `"${m.nama}","${m.tahun}","${m.kelas}","${m.agama}","${m.uniform}","${m.persatuan}","${m.sukan}","${m.rumahSukan}","${m.jawatankuasaKelas || 'Tiada'}","${m.jawatanMurid || 'Tiada'}","${m.jawatankuasaKoko || 'Tiada'}","${cleanPencapaian}","${m.isIslam ? m.bacaan : '-'}","${m.isIslam ? m.mukaSurat : '-'}"\n`;
+        const cleanPencapaian = (m.laporanPencapaian || '').replace(/<br\s*\/?>/gi, '; ');
+        csv += [
+          m.nama, m.tahun, m.kelas, m.agama, m.uniform, m.persatuan, m.sukan, m.rumahSukan,
+          m.jawatankuasaKelas || 'Tiada', m.jawatanMurid || 'Tiada', m.jawatankuasaKoko || 'Tiada',
+          cleanPencapaian, m.isIslam ? m.bacaan : '-', m.isIslam ? m.mukaSurat : '-'
+        ].map(SemanesSecurity.safeCsvCell).join(',') + "\n";
       });
 
       const blob = new Blob(["\ufeff" + csv], { type: 'text/csv;charset=utf-8;' });

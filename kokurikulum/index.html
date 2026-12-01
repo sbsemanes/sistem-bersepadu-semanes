@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Pengurusan Kokurikulum - SK Mantin</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -444,14 +445,51 @@
     .report-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
     .report-table td, .report-table th { border: 1px solid #000; padding: 6px 8px; font-size: 0.82rem; }
     .report-table th { background: #f1f5f9; width: 30%; text-align: left; }
-    .report-images { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
-    .report-images img { width: 100%; height: 150px; object-fit: cover; border: 1px solid #ccc; border-radius: 4px; display: block; }
+    .report-images { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+    .report-img-slot { border: 1px solid #cbd5e1; border-radius: 6px; min-height: 150px; height: 180px; padding: 4px; background: #f8fafc; display: flex; align-items: center; justify-content: center; overflow: hidden; color: #94a3b8; font-size: 0.78rem; font-weight: 600; }
+    .report-images img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; display: block; }
 
     @media print {
-      body * { visibility: hidden; }
-      #printableArea, #printableArea * { visibility: visible; }
-      #printableArea { position: absolute; left: 0; top: 0; width: 100%; }
-      .no-print { display: none !important; }
+      @page { size: A4 portrait; margin: 12mm; }
+      html, body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        min-height: auto !important;
+        height: auto !important;
+        overflow: visible !important;
+      }
+      .container, .toast-msg, .no-print {
+        display: none !important;
+      }
+      .modal-overlay {
+        position: static !important;
+        background: #ffffff !important;
+        backdrop-filter: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow: visible !important;
+        height: auto !important;
+      }
+      .modal-box {
+        position: static !important;
+        background: #ffffff !important;
+        border: none !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        max-width: 100% !important;
+        max-height: none !important;
+        overflow: visible !important;
+        animation: none !important;
+      }
+      #printableArea {
+        position: static !important;
+        width: 100% !important;
+        color: #000000 !important;
+      }
       .report-images img { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     }
 
@@ -1477,13 +1515,13 @@
 
   <script>
     const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycby1FuFRrtLzVZbmBzJjoeysWlHdFr6wgW1H8M_H3kBMJufEX5zCA918jGEsrPuEirhBfg/exec";
+    const esc = (v) => SemanesSecurity.escapeHtml(v);
 
-    const activeUser = SemanesAuth.getUser();
+    let activeUser = SemanesAuth.getUser();
     if (!activeUser || !SemanesAuth.getToken()) {
       window.location.href = "../login.html";
     } else {
       document.getElementById("navUserNama").innerText = activeUser.nama || "Guru SK Mantin";
-      SemanesAuth.verify(false, "../login.html");
     }
 
     let globalKokoData = null;
@@ -1527,21 +1565,44 @@
     function fileToBase64(file) {
       return new Promise((resolve, reject) => {
         if (!file) { resolve(null); return; }
+        const check = SemanesSecurity.validateFile(file, { maxBytes: 15 * 1024 * 1024 });
+        if (!check.valid) { reject(new Error(check.message)); return; }
         const reader = new FileReader();
         reader.onload = () => {
           const raw = reader.result;
-          resolve({
-            name: file.name,
-            type: file.type,
-            base64: raw.split(',')[1]
-          });
+          if (file.type && file.type.startsWith('image/')) {
+            const img = new Image();
+            img.onload = () => {
+              const maxDim = 1200;
+              let w = img.width, h = img.height;
+              if (w > maxDim || h > maxDim) {
+                if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+                else { w = Math.round((w * maxDim) / h); h = maxDim; }
+              }
+              const canvas = document.createElement('canvas');
+              canvas.width = w; canvas.height = h;
+              canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+              const compressed = canvas.toDataURL('image/jpeg', 0.8);
+              resolve({ name: file.name.replace(/\.[^.]+$/, '.jpg'), type: 'image/jpeg', base64: compressed.split(',')[1] });
+            };
+            img.onerror = () => resolve({ name: file.name, type: file.type, base64: raw.split(',')[1] });
+            img.src = raw;
+          } else {
+            resolve({ name: file.name, type: file.type, base64: raw.split(',')[1] });
+          }
         };
         reader.onerror = err => reject(err);
         reader.readAsDataURL(file);
       });
     }
 
-    window.addEventListener('load', fetchKokoData);
+    window.addEventListener('load', async () => {
+      const verified = await SemanesAuth.verify(false, "../login.html");
+      if (!verified) return;
+      activeUser = verified;
+      document.getElementById("navUserNama").innerText = activeUser.nama || "Guru SK Mantin";
+      fetchKokoData();
+    });
 
     const CACHE_KEY_LOCAL = "semanes_koko_cache_v8";
 
@@ -1723,7 +1784,7 @@
       listToDisplay.forEach(g => {
         const label = document.createElement('label');
         label.className = 'checkbox-item';
-        label.innerHTML = `<input type="checkbox" value="${g}"> ${g}`;
+        label.innerHTML = `<input type="checkbox" value="${esc(g)}"> ${esc(g)}`;
         container.appendChild(label);
       });
     }
@@ -1817,10 +1878,10 @@
 
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td style="font-weight:700;">${namaGuru}</td>
-          <td style="text-align:center;"><span class="header-badge" style="background:#fee2e2; color:#b91c1c;">${count} kali</span></td>
-          <td>${lastLog.tarikh || '-'} (Ke-${lastLog.perjumpaan || 1} - ${lastLog.aktiviti || '-'})</td>
-          <td>${lastLog.sebab || '-'}</td>
+          <td style="font-weight:700;">${esc(namaGuru)}</td>
+          <td style="text-align:center;"><span class="header-badge" style="background:#fee2e2; color:#b91c1c;">${esc(count)} kali</span></td>
+          <td>${esc(lastLog.tarikh || '-')} (Ke-${esc(lastLog.perjumpaan || 1)} - ${esc(lastLog.aktiviti || '-')})</td>
+          <td>${esc(lastLog.sebab || '-')}</td>
         `;
         tb.appendChild(tr);
       });
@@ -1902,7 +1963,7 @@
       const jwString = jwMurid.length > 0 ? jwMurid.map(j => `${j.jawatan} (${j.unit})`).join(', ') : 'Tiada';
 
       const pMurid = globalKokoData.laporanPencapaian.filter(p => (p.peserta || '').toLowerCase().includes(nama));
-      const pString = pMurid.length > 0 ? pMurid.map(p => `${p.pencapaian} - ${p.program} (${p.peringkat})`).join('<br>') : 'Tiada penyertaan direkodkan';
+      const pString = pMurid.length > 0 ? pMurid.map(p => esc(`${p.pencapaian} - ${p.program} (${p.peringkat})`)).join('<br>') : 'Tiada penyertaan direkodkan';
 
       document.getElementById('pCardNama').innerText = m.nama;
       document.getElementById('pCardSesi').innerText = m.sesi || '-';
@@ -1999,15 +2060,16 @@
       }
       list.forEach(r => {
         const tr = document.createElement('tr');
+        const safeUrl = r.url ? SemanesSecurity.sanitizeUrl(r.url) : '';
         tr.innerHTML = `
-          <td>${r.sesi || '-'}</td>
-          <td><strong>${r.unit || '-'}</strong></td>
-          <td><span class="badge-no-fail">${r.noFail || '-'}</span></td>
-          <td>${r.namaDokumen || '-'}</td>
-          <td>${r.kategori ? `<span style="font-size:0.8rem; color:var(--text-muted);">${r.kategori}</span>` : '-'}</td>
-          <td>${r.dimuatNaikOleh || '-'}</td>
+          <td>${esc(r.sesi || '-')}</td>
+          <td><strong>${esc(r.unit || '-')}</strong></td>
+          <td><span class="badge-no-fail">${esc(r.noFail || '-')}</span></td>
+          <td>${esc(r.namaDokumen || '-')}</td>
+          <td>${r.kategori ? `<span style="font-size:0.8rem; color:var(--text-muted);">${esc(r.kategori)}</span>` : '-'}</td>
+          <td>${esc(r.dimuatNaikOleh || '-')}</td>
           <td style="text-align:center;">
-            ${r.url ? `<a href="${r.url}" target="_blank" class="btn-link-file"><i class="fas fa-external-link-alt"></i> Buka Fail</a>` : '<span style="color:#94a3b8;">-</span>'}
+            ${safeUrl && safeUrl !== '#' ? `<a href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer" class="btn-link-file"><i class="fas fa-external-link-alt"></i> Buka Fail</a>` : '<span style="color:#94a3b8;">-</span>'}
           </td>
         `;
         tb.appendChild(tr);
@@ -2041,13 +2103,14 @@
       }
       list.forEach(r => {
         const tr = document.createElement('tr');
+        const safeUrl = r.url ? SemanesSecurity.sanitizeUrl(r.url) : '';
         tr.innerHTML = `
-          <td>${r.sesi || '-'}</td>
-          <td><strong style="color:var(--neon-accent);">${r.unit || '-'}</strong></td>
-          <td style="font-weight:600;">${r.tajuk || '-'}</td>
-          <td>${r.disediakanOleh || '-'}</td>
+          <td>${esc(r.sesi || '-')}</td>
+          <td><strong style="color:var(--neon-accent);">${esc(r.unit || '-')}</strong></td>
+          <td style="font-weight:600;">${esc(r.tajuk || '-')}</td>
+          <td>${esc(r.disediakanOleh || '-')}</td>
           <td style="text-align:center;">
-            ${r.url ? `<a href="${r.url}" target="_blank" class="btn-link-file"><i class="fas fa-file-pdf"></i> Buka OPR</a>` : '<span style="color:#94a3b8;">-</span>'}
+            ${safeUrl && safeUrl !== '#' ? `<a href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer" class="btn-link-file"><i class="fas fa-file-pdf"></i> Buka OPR</a>` : '<span style="color:#94a3b8;">-</span>'}
           </td>
         `;
         tb.appendChild(tr);
@@ -2104,7 +2167,7 @@
         const res = await fetch(APPS_SCRIPT_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload)
+          body: JSON.stringify(SemanesSecurity.withAuthPayload(payload))
         });
         const result = await res.json();
         btn.disabled = false;
@@ -2158,7 +2221,7 @@
         const res = await fetch(APPS_SCRIPT_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload)
+          body: JSON.stringify(SemanesSecurity.withAuthPayload(payload))
         });
         const result = await res.json();
         btn.disabled = false;
@@ -2190,16 +2253,16 @@
         const isHadir = r.statusHadir === 'Hadir';
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td>${r.tarikh}</td>
-          <td style="font-weight:700;">${r.namaGuru}</td>
-          <td>${r.aktiviti}</td>
-          <td>Ke-${r.perjumpaan}</td>
+          <td>${esc(r.tarikh)}</td>
+          <td style="font-weight:700;">${esc(r.namaGuru)}</td>
+          <td>${esc(r.aktiviti)}</td>
+          <td>Ke-${esc(r.perjumpaan)}</td>
           <td>
             <span class="header-badge" style="background:${isHadir ? '#dcfce7' : '#fee2e2'}; color:${isHadir ? '#15803d' : '#b91c1c'}; padding:2px 8px; font-size:0.75rem;">
-              ${r.statusHadir}
+              ${esc(r.statusHadir)}
             </span>
           </td>
-          <td>${r.sebab}</td>
+          <td>${esc(r.sebab)}</td>
         `;
         tb.appendChild(tr);
       });
@@ -2215,14 +2278,14 @@
       list.forEach(item => {
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td>${item.tarikh}</td>
-          <td>Ke-${item.perjumpaan}</td>
-          <td><span style="font-weight:700; color:var(--neon-dark);">${item.unit}</span></td>
-          <td style="font-weight:600;">${item.tajuk}</td>
-          <td><span style="font-weight:700; color:#059669;">${item.kehadiran}</span></td>
-          <td>${item.disediakanOleh}</td>
+          <td>${esc(item.tarikh)}</td>
+          <td>Ke-${esc(item.perjumpaan)}</td>
+          <td><span style="font-weight:700; color:var(--neon-dark);">${esc(item.unit)}</span></td>
+          <td style="font-weight:600;">${esc(item.tajuk)}</td>
+          <td><span style="font-weight:700; color:#059669;">${esc(item.kehadiran)}</span></td>
+          <td>${esc(item.disediakanOleh)}</td>
           <td style="text-align:center;">
-            <button class="btn-link-file" onclick="viewMingguanDetails(${item.id})"><i class="fas fa-eye"></i> Buka / Print</button>
+            <button class="btn-link-file" onclick="viewMingguanDetails(${Number(item.id)})"><i class="fas fa-eye"></i> Buka / Print</button>
           </td>
         `;
         tb.appendChild(tr);
@@ -2239,14 +2302,14 @@
       list.forEach(m => {
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td style="font-weight:700;">${m.nama}</td>
-          <td>${m.sesi || '-'}</td>
-          <td>${m.tahun} ${m.kelas}</td>
-          <td style="text-align:center;"><span class="profile-badge">${m.attUniform || 0} kali</span></td>
-          <td style="text-align:center;"><span class="profile-badge">${m.attPersatuan || 0} kali</span></td>
-          <td style="text-align:center;"><span class="profile-badge">${m.attSukan || 0} kali</span></td>
-          <td style="text-align:center;"><span class="profile-badge">${m.attRumahSukan || 0} kali</span></td>
-          <td style="text-align:center; font-weight:700; color:var(--neon-accent);">${m.totalHadir || 0}</td>
+          <td style="font-weight:700;">${esc(m.nama)}</td>
+          <td>${esc(m.sesi || '-')}</td>
+          <td>${esc(m.tahun)} ${esc(m.kelas)}</td>
+          <td style="text-align:center;"><span class="profile-badge">${Number(m.attUniform || 0)} kali</span></td>
+          <td style="text-align:center;"><span class="profile-badge">${Number(m.attPersatuan || 0)} kali</span></td>
+          <td style="text-align:center;"><span class="profile-badge">${Number(m.attSukan || 0)} kali</span></td>
+          <td style="text-align:center;"><span class="profile-badge">${Number(m.attRumahSukan || 0)} kali</span></td>
+          <td style="text-align:center; font-weight:700; color:var(--neon-accent);">${Number(m.totalHadir || 0)}</td>
         `;
         tb.appendChild(tr);
       });
@@ -2255,7 +2318,17 @@
     function downloadAllAttendanceCSV() {
       let csv = "Nama Murid,Sesi,Tahun,Kelas,Kehadiran Uniform,Kehadiran Persatuan,Kehadiran Sukan,Kehadiran Rumah Sukan,Jumlah Kehadiran\n";
       globalKokoData.keahlianMurid.forEach(m => {
-        csv += `"${m.nama}","${m.sesi || ''}","${m.tahun}","${m.kelas}",${m.attUniform || 0},${m.attPersatuan || 0},${m.attSukan || 0},${m.attRumahSukan || 0},${m.totalHadir || 0}\n`;
+        csv += [
+          SemanesSecurity.safeCsvCell(m.nama),
+          SemanesSecurity.safeCsvCell(m.sesi || ''),
+          SemanesSecurity.safeCsvCell(m.tahun),
+          SemanesSecurity.safeCsvCell(m.kelas),
+          Number(m.attUniform || 0),
+          Number(m.attPersatuan || 0),
+          Number(m.attSukan || 0),
+          Number(m.attRumahSukan || 0),
+          Number(m.totalHadir || 0)
+        ].join(',') + "\n";
       });
       downloadCSV(csv, "Rekod_Jumlah_Kehadiran_Kokurikulum_Murid.csv");
     }
@@ -2275,13 +2348,13 @@
         muridArr.forEach(namaMurid => {
           const tr = document.createElement('tr');
           tr.innerHTML = `
-            <td style="font-weight:700;">${namaMurid}</td>
-            <td>${item.program}</td>
-            <td><span class="header-badge" style="padding:2px 8px; font-size:0.75rem;">${item.peringkat}</span></td>
-            <td style="font-weight:700; color:var(--neon-accent);">${item.pencapaian}</td>
-            <td>${item.penyelaras}</td>
+            <td style="font-weight:700;">${esc(namaMurid)}</td>
+            <td>${esc(item.program)}</td>
+            <td><span class="header-badge" style="padding:2px 8px; font-size:0.75rem;">${esc(item.peringkat)}</span></td>
+            <td style="font-weight:700; color:var(--neon-accent);">${esc(item.pencapaian)}</td>
+            <td>${esc(item.penyelaras)}</td>
             <td style="text-align:center;">
-              <button class="btn-link-file" onclick="viewPencapaianDetails(${item.id})"><i class="fas fa-eye"></i> Laporan</button>
+              <button class="btn-link-file" onclick="viewPencapaianDetails(${Number(item.id)})"><i class="fas fa-eye"></i> Laporan</button>
             </td>
           `;
           tb.appendChild(tr);
@@ -2307,7 +2380,7 @@
       globalKokoData.laporanPencapaian.forEach(item => {
         const muridArr = (item.peserta || '').split(/,|\n/).map(s => s.trim()).filter(s => s !== '');
         muridArr.forEach(n => {
-          csv += `"${n}","${item.program}","${item.peringkat}","${item.pencapaian}","${item.penyelaras}"\n`;
+          csv += [n, item.program, item.peringkat, item.pencapaian, item.penyelaras].map(SemanesSecurity.safeCsvCell).join(',') + "\n";
         });
       });
       downloadCSV(csv, "Pencapaian_Kokurikulum_SK_Mantin.csv");
@@ -2323,11 +2396,11 @@
       list.forEach(r => {
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td><span style="font-weight:700; color:var(--neon-dark);">${r.unit}</span></td>
-          <td style="font-weight:700;">${r.jawatan}</td>
-          <td>${r.nama}</td>
-          <td>${r.tahun} ${r.kelas}</td>
-          <td>${r.sesi}</td>
+          <td><span style="font-weight:700; color:var(--neon-dark);">${esc(r.unit)}</span></td>
+          <td style="font-weight:700;">${esc(r.jawatan)}</td>
+          <td>${esc(r.nama)}</td>
+          <td>${esc(r.tahun)} ${esc(r.kelas)}</td>
+          <td>${esc(r.sesi)}</td>
         `;
         tb.appendChild(tr);
       });
@@ -2343,7 +2416,7 @@
     function downloadJwCSV() {
       let csv = "Unit,Jawatan,Nama Murid,Tahun,Kelas,Sesi\n";
       globalKokoData.jawatankuasa.forEach(r => {
-        csv += `"${r.unit}","${r.jawatan}","${r.nama}","${r.tahun}","${r.kelas}","${r.sesi}"\n`;
+        csv += [r.unit, r.jawatan, r.nama, r.tahun, r.kelas, r.sesi].map(SemanesSecurity.safeCsvCell).join(',') + "\n";
       });
       downloadCSV(csv, "Jawatankuasa_Murid_Kokurikulum.csv");
     }
@@ -2382,10 +2455,11 @@
         div.style.cssText = "display:flex; justify-content:space-between; padding:8px 12px; background:#fff; border-radius:8px; margin-bottom:4px; border:1px solid #f1f5f9;";
         div.innerHTML = `
           <label for="pck_peserta_${idx}" style="cursor:pointer; flex:1;">
-            <b>${m.nama}</b> <span style="color:#64748b;">(${m.tahun} ${m.kelas})</span>
+            <b>${esc(m.nama)}</b> <span style="color:#64748b;">(${esc(m.tahun)} ${esc(m.kelas)})</span>
           </label>
-          <input type="checkbox" id="pck_peserta_${idx}" ${isChecked ? 'checked' : ''} onchange="handlePesertaToggle('${m.nama}', this.checked)">
+          <input type="checkbox" id="pck_peserta_${idx}" ${isChecked ? 'checked' : ''}>
         `;
+        div.querySelector('input').addEventListener('change', (ev) => handlePesertaToggle(m.nama, ev.target.checked));
         container.appendChild(div);
       });
     }
@@ -2435,10 +2509,11 @@
         div.style.cssText = "display:flex; justify-content:space-between; padding:8px 12px; background:#fff; border-radius:8px; margin-bottom:4px; border:1px solid #f1f5f9;";
         div.innerHTML = `
           <label for="pck_jw_${idx}" style="cursor:pointer; flex:1;">
-            <b>${m.nama}</b> <span style="color:#64748b;">(${m.tahun} ${m.kelas})</span>
+            <b>${esc(m.nama)}</b> <span style="color:#64748b;">(${esc(m.tahun)} ${esc(m.kelas)})</span>
           </label>
-          <input type="radio" name="jwMuridRadioPick" id="pck_jw_${idx}" onchange="handleJwRadioPick('${m.nama}', '${m.tahun}', '${m.kelas}')">
+          <input type="radio" name="jwMuridRadioPick" id="pck_jw_${idx}">
         `;
+        div.querySelector('input').addEventListener('change', () => handleJwRadioPick(m.nama, m.tahun, m.kelas));
         container.appendChild(div);
       });
     }
@@ -2513,7 +2588,7 @@
         div.style.cssText = "display:flex; justify-content:space-between; padding:6px 10px; background:#fff; border-radius:8px; margin-bottom:4px; border:1px solid #f1f5f9;";
         div.innerHTML = `
           <label for="att_chk_${idx}" style="cursor:pointer; flex:1;">
-            <span style="font-weight:700; color:var(--neon-dark); margin-right:6px;">[Thn ${m.tahun} ${m.kelas}]</span> ${m.nama}
+            <span style="font-weight:700; color:var(--neon-dark); margin-right:6px;">[Thn ${esc(m.tahun)} ${esc(m.kelas)}]</span> ${esc(m.nama)}
           </label>
           <input type="checkbox" id="att_chk_${idx}" checked onchange="handleAttCheck(${idx}, this.checked)">
         `;
@@ -2575,14 +2650,14 @@
         const res = await fetch(APPS_SCRIPT_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
+          body: JSON.stringify(SemanesSecurity.withAuthPayload({
             action: 'simpan_kehadiran_murid_log',
             formData: {
               sesi, kategori: kat, unit, jumlah: total, hadir, peratus,
               senaraiMuridHadir: senaraiMuridHadir,
               direkodOleh: activeUser ? activeUser.nama : 'Guru SK Mantin'
             }
-          })
+          }))
         });
         const result = await res.json();
         btn.disabled = false;
@@ -2607,7 +2682,7 @@
       const hadir = document.getElementById('statHadir').innerText;
       const peratus = document.getElementById('statPeratus').innerText;
 
-      let csv = `Unit,Jumlah Murid,Hadir,Peratus Kehadiran\n"${unit}",${total},${hadir},"${peratus}"\n\n`;
+      let csv = `Unit,Jumlah Murid,Hadir,Peratus Kehadiran\n${SemanesSecurity.safeCsvCell(unit)},${Number(total)},${Number(hadir)},${SemanesSecurity.safeCsvCell(peratus)}\n\n`;
       csv += "Bil,Nama Murid,Tahun,Kelas,Status Kehadiran\n";
 
       const kat = document.getElementById('attKategoriSelect').value;
@@ -2616,7 +2691,7 @@
 
       matched.forEach((m, idx) => {
         const status = (attendanceState[idx] && attendanceState[idx].hadir) ? "HADIR" : "TIDAK HADIR";
-        csv += `${idx + 1},"${m.nama}","${m.tahun}","${m.kelas}","${status}"\n`;
+        csv += `${idx + 1},${SemanesSecurity.safeCsvCell(m.nama)},${SemanesSecurity.safeCsvCell(m.tahun)},${SemanesSecurity.safeCsvCell(m.kelas)},${SemanesSecurity.safeCsvCell(status)}\n`;
       });
 
       downloadCSV(csv, `Analisis_Kehadiran_${unit}.csv`);
@@ -2656,7 +2731,7 @@
         const res = await fetch(APPS_SCRIPT_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'simpan_laporan_mingguan', formData })
+          body: JSON.stringify(SemanesSecurity.withAuthPayload({ action: 'simpan_laporan_mingguan', formData }))
         });
         const result = await res.json();
         btn.disabled = false;
@@ -2703,7 +2778,7 @@
         const res = await fetch(APPS_SCRIPT_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'simpan_pencapaian', formData })
+          body: JSON.stringify(SemanesSecurity.withAuthPayload({ action: 'simpan_pencapaian', formData }))
         });
         const result = await res.json();
         btn.disabled = false;
@@ -2743,7 +2818,7 @@
         const res = await fetch(APPS_SCRIPT_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'simpan_jawatankuasa', formData })
+          body: JSON.stringify(SemanesSecurity.withAuthPayload({ action: 'simpan_jawatankuasa', formData }))
         });
         const result = await res.json();
         btn.disabled = false;
@@ -2783,7 +2858,7 @@
         const res = await fetch(APPS_SCRIPT_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'simpan_kehadiran_guru', formData })
+          body: JSON.stringify(SemanesSecurity.withAuthPayload({ action: 'simpan_kehadiran_guru', formData }))
         });
         const result = await res.json();
         btn.disabled = false;
@@ -2808,20 +2883,21 @@
       const item = globalKokoData.laporanMingguan.find(m => m.id === id);
       if (!item) return;
 
+      document.getElementById('rptModalTitle').innerHTML = '<i class="fas fa-file-invoice"></i> Paparan Laporan Mingguan Kokurikulum';
       document.getElementById('rptHeading').innerText = "LAPORAN MINGGUAN KOKURIKULUM";
       document.getElementById('rptSubheading').innerText = `Sesi: ${item.sesi} | Perjumpaan Kali Ke-${item.perjumpaan}`;
       document.getElementById('rptPelaporName').innerText = item.disediakanOleh || 'Guru SK Mantin';
 
       const tb = document.getElementById('rptTableContent');
       tb.innerHTML = `
-        <tr><th>UNIT</th><td style="font-weight:700;">${item.unit}</td></tr>
-        <tr><th>TARIKH</th><td>${item.tarikh}</td></tr>
-        <tr><th>TAJUK AKTIVITI</th><td style="font-weight:700;">${item.tajuk}</td></tr>
-        <tr><th>PENERANGAN AKTIVITI</th><td style="white-space:pre-wrap;">${item.aktiviti}</td></tr>
-        <tr><th>NILAI SIVIK</th><td>${item.sivik || '-'}</td></tr>
-        <tr><th>PikeBM / KBAT</th><td>PikeBM: ${item.pikebm || '-'} | KBAT: ${item.kbat || '-'}</td></tr>
-        <tr><th>PERATUS KEHADIRAN</th><td style="font-weight:700; color:#059669;">${item.kehadiran}</td></tr>
-        <tr><th>GURU PEMBIMBING</th><td>${item.guruPembimbing || '-'}</td></tr>
+        <tr><th>UNIT</th><td style="font-weight:700;">${esc(item.unit)}</td></tr>
+        <tr><th>TARIKH</th><td>${esc(item.tarikh)}</td></tr>
+        <tr><th>TAJUK AKTIVITI</th><td style="font-weight:700;">${esc(item.tajuk)}</td></tr>
+        <tr><th>PENERANGAN AKTIVITI</th><td style="white-space:pre-wrap;">${esc(item.aktiviti)}</td></tr>
+        <tr><th>NILAI SIVIK</th><td>${esc(item.sivik || '-')}</td></tr>
+        <tr><th>PikeBM / KBAT</th><td>PikeBM: ${esc(item.pikebm || '-')} | KBAT: ${esc(item.kbat || '-')}</td></tr>
+        <tr><th>PERATUS KEHADIRAN</th><td style="font-weight:700; color:#059669;">${esc(item.kehadiran)}</td></tr>
+        <tr><th>GURU PEMBIMBING</th><td>${esc(item.guruPembimbing || '-')}</td></tr>
       `;
 
       renderReportImages([item.gambar1, item.gambar2, item.gambar3]);
@@ -2832,40 +2908,70 @@
       const item = globalKokoData.laporanPencapaian.find(p => p.id === id);
       if (!item) return;
 
+      document.getElementById('rptModalTitle').innerHTML = '<i class="fas fa-trophy"></i> Paparan Laporan Pencapaian Kokurikulum';
       document.getElementById('rptHeading').innerText = "LAPORAN PENCAPAIAN KOKURIKULUM";
       document.getElementById('rptSubheading').innerText = `Sesi Persekolahan: ${item.sesi}`;
       document.getElementById('rptPelaporName').innerText = item.penyelaras || 'Guru Penyelaras';
 
       const tb = document.getElementById('rptTableContent');
       tb.innerHTML = `
-        <tr><th>PROGRAM / PERTANDINGAN</th><td style="font-weight:700;">${item.program}</td></tr>
-        <tr><th>PERINGKAT</th><td>${item.peringkat}</td></tr>
-        <tr><th>PENCAPAIAN</th><td style="font-weight:700; color:var(--neon-accent);">${item.pencapaian}</td></tr>
-        <tr><th>SENARAI PESERTA</th><td style="white-space:pre-wrap;">${item.peserta}</td></tr>
+        <tr><th>PROGRAM / PERTANDINGAN</th><td style="font-weight:700;">${esc(item.program)}</td></tr>
+        <tr><th>PERINGKAT</th><td>${esc(item.peringkat)}</td></tr>
+        <tr><th>PENCAPAIAN</th><td style="font-weight:700; color:var(--neon-accent);">${esc(item.pencapaian)}</td></tr>
+        <tr><th>SENARAI PESERTA</th><td style="white-space:pre-wrap;">${esc(item.peserta)}</td></tr>
       `;
 
       renderReportImages([item.gambar1, item.gambar2, item.gambar3]);
       openModal('viewReportModal');
     }
 
+    function normalizeReportImage(raw) {
+      if (!raw) return '';
+      const str = String(raw).trim();
+      if (/^[-\w]{25,}$/.test(str)) {
+        return `https://drive.google.com/thumbnail?id=${str}&sz=w1000`;
+      }
+      return SemanesSecurity.sanitizeImageUrl(str);
+    }
+
     function renderReportImages(imgs) {
       const imgBox = document.getElementById('rptImagesContainer');
+      const wrap = document.getElementById('rptImagesWrap');
       imgBox.innerHTML = '';
-      const valid = (imgs || []).filter(g => g && g.startsWith('http'));
-      if (valid.length > 0) {
-        document.getElementById('rptImagesWrap').style.display = 'block';
-        valid.forEach(url => {
-          const directThumbnail = formatDriveThumbnail(url);
+      wrap.style.display = 'block';
+
+      const slots = [0, 1, 2];
+      slots.forEach(idx => {
+        const slot = document.createElement('div');
+        slot.className = 'report-img-slot';
+        const rawUrl = (imgs && imgs[idx]) ? normalizeReportImage(imgs[idx]) : '';
+
+        if (rawUrl) {
+          const directThumbnail = formatDriveThumbnail(rawUrl);
           const im = document.createElement('img');
           im.src = directThumbnail;
-          im.alt = "Foto Laporan Kokurikulum";
-          im.crossOrigin = "anonymous";
+          im.alt = `Foto Laporan Kokurikulum ${idx + 1}`;
           im.referrerPolicy = "no-referrer";
-          imgBox.appendChild(im);
-        });
-      } else {
-        document.getElementById('rptImagesWrap').style.display = 'none';
-      }
+          const idMatch = rawUrl.match(/[-\w]{25,}/);
+          if (idMatch) {
+            im.onerror = function() {
+              if (!this.dataset.triedLh3) {
+                this.dataset.triedLh3 = '1';
+                this.src = `https://lh3.googleusercontent.com/d/${idMatch[0]}`;
+              } else if (!this.dataset.triedUc) {
+                this.dataset.triedUc = '1';
+                this.src = `https://drive.google.com/uc?export=view&id=${idMatch[0]}`;
+              } else {
+                slot.innerHTML = '<span>Gambar tidak dapat dimuatkan</span>';
+              }
+            };
+          }
+          slot.appendChild(im);
+        } else {
+          slot.innerHTML = '<span>Tiada Gambar</span>';
+        }
+        imgBox.appendChild(slot);
+      });
     }
 
     function downloadCSV(csvContent, fileName) {
@@ -2949,7 +3055,7 @@
 
         section.innerHTML = `
           <div class="efail-category-title">
-            <i class="${iconClass}"></i> ${catName} <span style="font-size:0.75rem; color:#94a3b8; font-weight:600;">(${items.length} unit)</span>
+            <i class="${esc(iconClass)}"></i> ${esc(catName)} <span style="font-size:0.75rem; color:#94a3b8; font-weight:600;">(${items.length} unit)</span>
           </div>
           <div class="submodal-grid"></div>
         `;
@@ -2958,11 +3064,12 @@
         items.forEach(item => {
           const a = document.createElement('a');
           a.className = 'sub-card';
-          a.href = item.link || '#';
+          a.href = SemanesSecurity.sanitizeUrl(item.link);
           a.target = '_blank';
+          a.rel = 'noopener noreferrer';
           a.innerHTML = `
             <div class="sub-card-icon"><i class="fas fa-folder"></i></div>
-            <div class="sub-card-title">${item.unit}</div>
+            <div class="sub-card-title">${esc(item.unit)}</div>
             <span style="font-size:0.68rem; color:var(--text-muted); margin-top:4px;">Buka Google Drive</span>
           `;
           grid.appendChild(a);

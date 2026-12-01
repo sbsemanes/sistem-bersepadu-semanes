@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Sistem Bersepadu SK Mantin</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -491,41 +492,42 @@
     // --------------------------------------------------------
     // KAWALAN AKSES & MAKLUMAT SESI PENGGUNA
     // --------------------------------------------------------
-    const activeUser = SemanesAuth.getUser() || {};
+    const esc = (v) => SemanesSecurity.escapeHtml(v);
+    let activeUser = SemanesAuth.getUser() || {};
     if (!SemanesAuth.getToken()) {
       window.location.href = "./login.html";
     }
-    SemanesAuth.verify(false, "./login.html");
 
-    const namaGuru = activeUser.nama || activeUser.Nama || activeUser.NAMA || "Guru SK Mantin";
-    const perananGuru = activeUser.peranan || activeUser.Peranan || activeUser.PERANAN || "Guru";
-    const jawatanGuru = activeUser.jawatan || activeUser.Jawatan || activeUser.JAWATAN || "";
+    let namaGuru = activeUser.nama || activeUser.Nama || activeUser.NAMA || "Guru SK Mantin";
+    let perananGuru = activeUser.peranan || activeUser.Peranan || activeUser.PERANAN || "Guru";
+    let jawatanGuru = activeUser.jawatan || activeUser.Jawatan || activeUser.JAWATAN || "";
 
-    const elNama = document.getElementById("userNameLabel");
-    if (elNama) {
-      elNama.innerText = namaGuru;
+    function applyUserUI(userObj) {
+      activeUser = userObj || {};
+      namaGuru = activeUser.nama || activeUser.Nama || activeUser.NAMA || "Guru SK Mantin";
+      perananGuru = activeUser.peranan || activeUser.Peranan || activeUser.PERANAN || "Guru";
+      jawatanGuru = activeUser.jawatan || activeUser.Jawatan || activeUser.JAWATAN || "";
+
+      const elNama = document.getElementById("userNameLabel");
+      if (elNama) elNama.innerText = namaGuru;
+
+      const elBadge = document.getElementById("userRoleBadge");
+      if (elBadge) {
+        elBadge.innerText = (jawatanGuru && jawatanGuru !== "-")
+          ? `${perananGuru} | ${jawatanGuru}`
+          : perananGuru;
+      }
+
+      const isAdmin = perananGuru.toLowerCase() === "admin";
+      const btnAdmin = document.getElementById("btnAksesAdmin");
+      if (btnAdmin) btnAdmin.style.display = isAdmin ? "inline-flex" : "none";
+
+      const btnMurid = document.getElementById("btnAksesDataMurid");
+      if (btnMurid) btnMurid.style.display = "inline-flex";
     }
-
-    const elBadge = document.getElementById("userRoleBadge");
-    if (elBadge) {
-      elBadge.innerText = (jawatanGuru && jawatanGuru !== "-") 
-        ? `${perananGuru} | ${jawatanGuru}` 
-        : perananGuru;
-    }
+    applyUserUI(activeUser);
 
     const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx8zXrm-gkbNTmWF4Td_jvNmwGDDyINJz6Ub0KeqpLXw8blt5-lL1idBe5DdOOAB81s6w/exec";
-
-    const isAdmin = perananGuru.toLowerCase() === "admin";
-
-    const btnAdmin = document.getElementById("btnAksesAdmin");
-    if (btnAdmin) {
-      btnAdmin.style.display = isAdmin ? "inline-flex" : "none";
-    }
-
-    const btnMurid = document.getElementById("btnAksesDataMurid");
-    if (btnMurid) {
-      btnMurid.style.display = "inline-flex";
-    }
 
     function handleLogout() {
       SemanesAuth.logout("./login.html");
@@ -573,7 +575,12 @@
     // AMBIL DATA HOMEPAGE & DASHBOARDS
     // --------------------------------------------------------
     const CACHE_KEY_LOCAL = "semanes_home_cache";
-    window.addEventListener('load', fetchAllData);
+    window.addEventListener('load', async () => {
+      const verified = await SemanesAuth.verify(false, "./login.html");
+      if (!verified) return;
+      applyUserUI(verified);
+      fetchAllData();
+    });
 
     async function fetchAllData() {
       const localSaved = localStorage.getItem(CACHE_KEY_LOCAL);
@@ -622,8 +629,8 @@
           const div = document.createElement('div');
           div.className = 'pengumuman-box';
           div.innerHTML = `
-            <div class="pengumuman-icon-wrap"><i class="${item.icon}"></i></div>
-            <div class="pengumuman-text">${item.teks}</div>
+            <div class="pengumuman-icon-wrap"><i class="${esc(item.icon)}"></i></div>
+            <div class="pengumuman-text">${esc(item.teks)}</div>
           `;
           pContainer.appendChild(div);
         });
@@ -638,21 +645,23 @@
         data.dashboards.forEach(modul => {
           const a = document.createElement('a');
           a.className = 'dash-card';
-          a.href = (modul.link && modul.link !== '') ? modul.link : '#';
+          a.href = (modul.link && modul.link !== '') ? SemanesSecurity.sanitizeUrl(modul.link) : '#';
           a.target = '_top';
 
           let iconHtml = '';
           if (modul.icon && (modul.icon.startsWith('http') || modul.icon.includes('/'))) {
-            const optimizedUrl = formatIconUrl(modul.icon);
-            iconHtml = `<img src="${optimizedUrl}" alt="${modul.title}" loading="lazy">`;
+            const optimizedUrl = SemanesSecurity.sanitizeImageUrl(formatIconUrl(modul.icon));
+            iconHtml = optimizedUrl
+              ? `<img src="${esc(optimizedUrl)}" alt="${esc(modul.title)}" loading="lazy">`
+              : `<i class="fas fa-th-large"></i>`;
           } else {
-            iconHtml = `<i class="${modul.icon || 'fas fa-th-large'}"></i>`;
+            iconHtml = `<i class="${esc(modul.icon || 'fas fa-th-large')}"></i>`;
           }
 
           a.innerHTML = `
             <div class="icon-wrapper">${iconHtml}</div>
-            <div class="dash-card-title">${modul.title}</div>
-            <div class="dash-card-desc">${modul.desc}</div>
+            <div class="dash-card-title">${esc(modul.title)}</div>
+            <div class="dash-card-desc">${esc(modul.desc)}</div>
           `;
           dContainer.appendChild(a);
         });
@@ -758,10 +767,10 @@
         const res = await fetch(APPS_SCRIPT_URL, {
           method: 'POST',
           headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({
+          body: JSON.stringify(SemanesSecurity.withAuthPayload({
             action: "tempahan",
             formData: formData
-          })
+          }))
         });
         const result = await res.json();
 
@@ -843,16 +852,16 @@
         card.className = 'booking-item-card';
         card.innerHTML = `
           <div>
-            <span class="booking-room-badge">${item.bilikKhas || 'Bilik Khas'}</span>
-            <div style="font-weight:700; font-size:0.92rem; color:#0f172a;">${item.tujuan || 'Aktiviti Sekolah'}</div>
+            <span class="booking-room-badge">${esc(item.bilikKhas || 'Bilik Khas')}</span>
+            <div style="font-weight:700; font-size:0.92rem; color:#0f172a;">${esc(item.tujuan || 'Aktiviti Sekolah')}</div>
             <div class="booking-meta">
-              <i class="fas fa-chalkboard-teacher"></i> ${item.namaGuru} 
-              ${item.tahun || item.kelas ? `| <i class="fas fa-users"></i> ${item.tahun}${item.kelas}` : ''}
+              <i class="fas fa-chalkboard-teacher"></i> ${esc(item.namaGuru)} 
+              ${item.tahun || item.kelas ? `| <i class="fas fa-users"></i> ${esc(item.tahun)}${esc(item.kelas)}` : ''}
             </div>
           </div>
           <div style="text-align:right;">
             <div style="font-weight:700; color:var(--neon-accent); font-size:0.85rem;">
-              <i class="far fa-clock"></i> ${item.masaMasuk} - ${item.masaKeluar}
+              <i class="far fa-clock"></i> ${esc(item.masaMasuk)} - ${esc(item.masaKeluar)}
             </div>
           </div>
         `;
@@ -907,11 +916,11 @@
         const res = await fetch(APPS_SCRIPT_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
+          body: JSON.stringify(SemanesSecurity.withAuthPayload({
             action: 'admin_get_sheet_data',
             dbKey: 'db_sekolah',
             sheetName: 'Data Murid'
-          })
+          }))
         });
         const data = await res.json();
 
@@ -926,10 +935,10 @@
           fKelas.innerHTML = '<option value="">Semua Kelas</option>';
 
           (muridDropdownOptions.tahun || []).forEach(t => {
-            fTahun.innerHTML += `<option value="${t}">${t}</option>`;
+            fTahun.innerHTML += `<option value="${esc(t)}">${esc(t)}</option>`;
           });
           (muridDropdownOptions.kelas || []).forEach(k => {
-            fKelas.innerHTML += `<option value="${k}">${k}</option>`;
+            fKelas.innerHTML += `<option value="${esc(k)}">${esc(k)}</option>`;
           });
 
           filterMuridTable();
@@ -979,7 +988,7 @@
       let trHead = '<tr>';
       headers.forEach(h => {
         if (!isHiddenMuridField(h)) {
-          trHead += `<th>${h}</th>`;
+          trHead += `<th>${esc(h)}</th>`;
         }
       });
       trHead += '<th style="text-align:center;">Tindakan</th></tr>';
@@ -1001,20 +1010,21 @@
           let val = r.values[idx] !== undefined ? r.values[idx] : '';
           
           if (idx === colGambarIdx) {
-            if (val && (val.startsWith('http') || val.startsWith('data:image'))) {
-              tr.innerHTML += `<td><img src="${val}" class="murid-thumb" alt="Foto Murid"></td>`;
+            const safeImg = SemanesSecurity.sanitizeImageUrl(val);
+            if (safeImg) {
+              tr.innerHTML += `<td><img src="${esc(safeImg)}" class="murid-thumb" alt="Foto Murid"></td>`;
             } else {
               tr.innerHTML += `<td><div class="murid-no-thumb"><i class="fas fa-user"></i></div></td>`;
             }
           } else {
-            tr.innerHTML += `<td>${val}</td>`;
+            tr.innerHTML += `<td>${esc(val)}</td>`;
           }
         });
 
         tr.innerHTML += `
           <td style="text-align:center; white-space:nowrap;">
-            <button class="btn-action-sm btn-edit-sm" onclick="openEditMuridForm(${r.rowIndex})"><i class="fas fa-edit"></i> Edit</button>
-            <button class="btn-action-sm btn-del-sm" onclick="handleDeleteMuridRow(${r.rowIndex})"><i class="fas fa-trash"></i> Padam</button>
+            <button class="btn-action-sm btn-edit-sm" onclick="openEditMuridForm(${Number(r.rowIndex)})"><i class="fas fa-edit"></i> Edit</button>
+            <button class="btn-action-sm btn-del-sm" onclick="handleDeleteMuridRow(${Number(r.rowIndex)})"><i class="fas fa-trash"></i> Padam</button>
           </td>
         `;
         tb.appendChild(tr);
@@ -1063,15 +1073,16 @@
         if (hUpper.includes("NAMA MURID")) div.className = 'form-group full-width';
 
         if (hUpper === "GAMBAR") {
+          const safePhoto = SemanesSecurity.sanitizeImageUrl(val);
           div.className = 'form-group full-width';
           div.innerHTML = `
             <label class="form-label">Foto Murid (Muat Naik Fail / Tangkap Kamera)</label>
             <div class="photo-input-container">
               <div class="preview-box" id="muridPhotoPreview">
-                ${val ? `<img src="${val}" alt="Foto">` : '<i class="fas fa-user fa-2x" style="color:#94a3b8;"></i>'}
+                ${safePhoto ? `<img src="${esc(safePhoto)}" alt="Foto">` : '<i class="fas fa-user fa-2x" style="color:#94a3b8;"></i>'}
               </div>
               <div style="flex:1; display:flex; flex-direction:column; gap:6px;">
-                <input type="hidden" id="muridPhotoValue" class="murid-crud-input" data-col="${idx}" value="${val}">
+                <input type="hidden" id="muridPhotoValue" class="murid-crud-input" data-col="${idx}" value="${esc(safePhoto)}">
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
                   <label class="btn-action-sm btn-edit-sm" style="display:inline-flex; align-items:center; gap:5px; cursor:pointer; padding:6px 12px;">
                     <i class="fas fa-folder-open"></i> Pilih Fail
@@ -1125,20 +1136,20 @@
         if (isDropdown && optList.length > 0) {
           let optionsHtml = '<option value="">-- Pilih --</option>';
           optList.forEach(opt => {
-            const isSel = (opt.trim().toLowerCase() === val.trim().toLowerCase()) ? 'selected' : '';
-            optionsHtml += `<option value="${opt}" ${isSel}>${opt}</option>`;
+            const isSel = (opt.trim().toLowerCase() === val.toString().trim().toLowerCase()) ? 'selected' : '';
+            optionsHtml += `<option value="${esc(opt)}" ${isSel}>${esc(opt)}</option>`;
           });
 
           div.innerHTML = `
-            <label class="form-label">${h}</label>
+            <label class="form-label">${esc(h)}</label>
             <select class="form-control murid-crud-input" data-col="${idx}">
               ${optionsHtml}
             </select>
           `;
         } else {
           div.innerHTML = `
-            <label class="form-label">${h}</label>
-            <input type="text" class="form-control murid-crud-input" data-col="${idx}" value="${val}">
+            <label class="form-label">${esc(h)}</label>
+            <input type="text" class="form-control murid-crud-input" data-col="${idx}" value="${esc(val)}">
           `;
         }
 
@@ -1149,6 +1160,8 @@
     function handlePhotoUpload(e) {
       const file = e.target.files[0];
       if (!file) return;
+      const check = SemanesSecurity.validateFile(file, { maxBytes: 5 * 1024 * 1024, imageOnly: true });
+      if (!check.valid) { showToast(check.message, true); e.target.value = ''; return; }
 
       const reader = new FileReader();
       reader.onload = function(event) {
@@ -1203,8 +1216,11 @@
     }
 
     function setPhotoPreview(url) {
-      document.getElementById('muridPhotoValue').value = url;
-      document.getElementById('muridPhotoPreview').innerHTML = `<img src="${url}" alt="Foto Murid">`;
+      const safeImg = SemanesSecurity.sanitizeImageUrl(url);
+      document.getElementById('muridPhotoValue').value = safeImg;
+      document.getElementById('muridPhotoPreview').innerHTML = safeImg
+        ? `<img src="${esc(safeImg)}" alt="Foto Murid">`
+        : '<i class="fas fa-user fa-2x" style="color:#94a3b8;"></i>';
     }
 
     function clearPhoto() {
@@ -1255,13 +1271,13 @@
         const res = await fetch(APPS_SCRIPT_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
+          body: JSON.stringify(SemanesSecurity.withAuthPayload({
             action: action,
             dbKey: 'db_sekolah',
             sheetName: 'Data Murid',
             rowIndex: rowIndex,
             rowData: rowData
-          })
+          }))
         });
         const result = await res.json();
         btn.disabled = false;
@@ -1288,12 +1304,12 @@
         const res = await fetch(APPS_SCRIPT_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
+          body: JSON.stringify(SemanesSecurity.withAuthPayload({
             action: 'admin_delete_row',
             dbKey: 'db_sekolah',
             sheetName: 'Data Murid',
             rowIndex: rowIndex
-          })
+          }))
         });
         const result = await res.json();
         if (result.success) {

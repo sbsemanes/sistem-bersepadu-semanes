@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>TRec - SK Mantin</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -737,6 +738,7 @@
   <script>
     // URL STANDALONE APPS SCRIPT eTASMIK:
     const ETASMIK_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzf4c8BVEj6ZE2_7B2QejfNyqaZi7GS7_aqQnOTcwwFoGyAR5DYsFzlCNJYBhFWIbY/exec";
+    const esc = (v) => SemanesSecurity.escapeHtml(v);
 
     const CLIENT_CACHE_KEY = "trec_client_cache_v1";
     const CLIENT_CACHE_TIME_KEY = "trec_client_cache_time";
@@ -764,9 +766,9 @@
     function closeModal(id) { document.getElementById(id).style.display = 'none'; }
 
     window.addEventListener('load', async () => {
-      let activeUser = SemanesAuth.getUser();
       const verified = await SemanesAuth.verify(false, "../login.html");
-      if (verified) activeUser = verified;
+      if (!verified) return;
+      const activeUser = verified;
       if (activeUser && activeUser.nama) {
         activeLoggedInTeacher = activeUser.nama;
         isUserGPI = SemanesAuth.isGPI(activeUser);
@@ -813,7 +815,7 @@
         const res = await fetch(ETASMIK_APPS_SCRIPT_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'etasmik_get_data' })
+          body: JSON.stringify(SemanesSecurity.withAuthPayload({ action: 'etasmik_get_data' }))
         });
         const data = await res.json();
 
@@ -967,19 +969,19 @@
         const card = document.createElement('div');
         card.className = 'student-card';
 
-        const imgSrc = m.gambar || 'https://via.placeholder.com/150?text=Murid';
-        const bacaanStr = m.bacaan || '<span style="color:#94a3b8;">Belum Ditentukan</span>';
-        const mksStr = m.mukaSurat || '-';
-        const guruStr = m.guruTasmik || '<span style="color:#e11d48;">Belum Diagihkan</span>';
-        const tarikhStr = m.tarikhKemaskini ? `<div class="update-time-text"><i class="far fa-clock"></i> Kemas kini: ${m.tarikhKemaskini}</div>` : '';
+        const imgSrc = SemanesSecurity.sanitizeImageUrl(m.gambar) || 'https://via.placeholder.com/150?text=Murid';
+        const bacaanStr = m.bacaan ? esc(m.bacaan) : '<span style="color:#94a3b8;">Belum Ditentukan</span>';
+        const mksStr = esc(m.mukaSurat || '-');
+        const guruStr = m.guruTasmik ? esc(m.guruTasmik) : '<span style="color:#e11d48;">Belum Diagihkan</span>';
+        const tarikhStr = m.tarikhKemaskini ? `<div class="update-time-text"><i class="far fa-clock"></i> Kemas kini: ${esc(m.tarikhKemaskini)}</div>` : '';
 
         card.innerHTML = `
           <div>
             <div class="student-header">
-              <img src="${imgSrc}" class="student-avatar" alt="${m.nama}" onerror="this.src='https://via.placeholder.com/150?text=Murid'">
+              <img src="${esc(imgSrc)}" class="student-avatar" alt="${esc(m.nama)}" referrerpolicy="no-referrer" onerror="this.src='https://via.placeholder.com/150?text=Murid'">
               <div>
-                <div class="student-name">${m.nama}</div>
-                <div class="student-class-badge">${m.tahun} ${m.kelas}</div>
+                <div class="student-name">${esc(m.nama)}</div>
+                <div class="student-class-badge">${esc(m.tahun)} ${esc(m.kelas)}</div>
               </div>
             </div>
 
@@ -1000,7 +1002,7 @@
             </div>
           </div>
 
-          ${isUserGPI ? `<button class="btn-update" onclick="openUpdateModal(${m.rowIndex})"><i class="fas fa-edit"></i> Kemaskini Tasmik</button>` : `<div style="text-align:center; font-size:0.76rem; color:#94a3b8; font-weight:700; padding:8px; background:#f8fafc; border-radius:10px; border:1px solid #e2e8f0;"><i class="fas fa-eye"></i> Mod Paparan Sahaja</div>`}
+          ${isUserGPI ? `<button class="btn-update" onclick="openUpdateModal(${Number(m.rowIndex)})"><i class="fas fa-edit"></i> Kemaskini Tasmik</button>` : `<div style="text-align:center; font-size:0.76rem; color:#94a3b8; font-weight:700; padding:8px; background:#f8fafc; border-radius:10px; border:1px solid #e2e8f0;"><i class="fas fa-eye"></i> Mod Paparan Sahaja</div>`}
         `;
         grid.appendChild(card);
       });
@@ -1153,14 +1155,14 @@
       const headers = ["Bil", "Nama Murid", "Tahun", "Kelas", "Tahap Bacaan", "Muka Surat / Ayat", "Guru Tasmik", "Catatan", "Tarikh Kemaskini"];
       const rows = currentFilteredStudents.map((s, idx) => [
         idx + 1,
-        `"${(s.nama || '').replace(/"/g, '""')}"`,
-        s.tahun || '',
-        s.kelas || '',
-        `"${(s.bacaan || 'Belum Ditentukan').replace(/"/g, '""')}"`,
-        `"${(s.mukaSurat || '-').replace(/"/g, '""')}"`,
-        `"${(s.guruTasmik || 'Belum Diagihkan').replace(/"/g, '""')}"`,
-        `"${(s.catatan || '').replace(/"/g, '""')}"`,
-        `"${(s.tarikhKemaskini || '').replace(/"/g, '""')}"`
+        SemanesSecurity.safeCsvCell(s.nama || ''),
+        SemanesSecurity.safeCsvCell(s.tahun || ''),
+        SemanesSecurity.safeCsvCell(s.kelas || ''),
+        SemanesSecurity.safeCsvCell(s.bacaan || 'Belum Ditentukan'),
+        SemanesSecurity.safeCsvCell(s.mukaSurat || '-'),
+        SemanesSecurity.safeCsvCell(s.guruTasmik || 'Belum Diagihkan'),
+        SemanesSecurity.safeCsvCell(s.catatan || ''),
+        SemanesSecurity.safeCsvCell(s.tarikhKemaskini || '')
       ]);
 
       const csvContent = "data:text/csv;charset=utf-8,\uFEFF" 
@@ -1221,6 +1223,8 @@
     function handleFileSelect(e) {
       const file = e.target.files[0];
       if (!file) return;
+      const check = SemanesSecurity.validateFile(file, { maxBytes: 5 * 1024 * 1024, imageOnly: true });
+      if (!check.valid) { showToast(check.message, true); e.target.value = ''; return; }
 
       const reader = new FileReader();
       reader.onload = function(event) {
@@ -1267,7 +1271,7 @@
         const res = await fetch(ETASMIK_APPS_SCRIPT_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
+          body: JSON.stringify(SemanesSecurity.withAuthPayload({
             action: 'etasmik_update_rekod',
             rowIndex: rowIndex,
             bacaan: bacaan,
@@ -1275,7 +1279,7 @@
             guruTasmik: guruTasmik,
             catatan: catatan,
             base64Image: capturedBase64
-          })
+          }))
         });
 
         const result = await res.json();
