@@ -77,6 +77,88 @@ window.SemanesSecurity = {
   withAuthPayload(payload = {}) {
     const token = window.SemanesAuth ? window.SemanesAuth.getToken() : null;
     return Object.assign({}, payload, { token });
+  },
+
+  openFilePreviewModal(rawUrl, title = "Paparan Dokumen") {
+    const safeUrl = this.sanitizeUrl(rawUrl, false);
+    if (!safeUrl || safeUrl === "#") {
+      alert("Pautan dokumen tidak sah atau tiada.");
+      return;
+    }
+
+    let modal = document.getElementById("semanesFilePreviewModal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "semanesFilePreviewModal";
+      modal.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.82);backdrop-filter:blur(6px);z-index:9999;display:none;align-items:center;justify-content:center;padding:16px;";
+      modal.innerHTML = `
+        <div style="background:#ffffff;border-radius:16px;width:94vw;max-width:1050px;height:88vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 25px 50px -12px rgba(0,0,0,0.45);">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;background:#0f172a;color:#ffffff;border-bottom:1px solid #1e293b;">
+            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+              <i class="fas fa-file-alt" style="color:#38bdf8;"></i>
+              <span id="semanesPreviewTitle" style="font-weight:700;font-size:0.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Paparan Dokumen</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+              <a id="semanesPreviewExternal" href="#" target="_blank" rel="noopener noreferrer" style="padding:6px 12px;border-radius:8px;background:#1e293b;color:#38bdf8;border:1px solid #334155;font-size:0.8rem;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:6px;">
+                <i class="fas fa-external-link-alt"></i> Tab Baharu
+              </a>
+              <button type="button" id="semanesPreviewClose" style="background:none;border:none;color:#94a3b8;font-size:1.5rem;line-height:1;cursor:pointer;padding:2px 6px;">&times;</button>
+            </div>
+          </div>
+          <div id="semanesPreviewBody" style="flex:1;background:#f1f5f9;display:flex;align-items:center;justify-content:center;overflow:auto;position:relative;"></div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+      const closeModalFn = () => {
+        modal.style.display = "none";
+        document.getElementById("semanesPreviewBody").innerHTML = "";
+      };
+      document.getElementById("semanesPreviewClose").addEventListener("click", closeModalFn);
+      modal.addEventListener("click", (e) => { if (e.target === modal) closeModalFn(); });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape" && modal.style.display === "flex") closeModalFn(); });
+    }
+
+    document.getElementById("semanesPreviewTitle").textContent = title || "Paparan Dokumen";
+    document.getElementById("semanesPreviewExternal").href = safeUrl;
+
+    const body = document.getElementById("semanesPreviewBody");
+    body.innerHTML = "";
+
+    const isDirectImage = /\.(jpe?g|png|gif|webp)(\?|$)/i.test(safeUrl) ||
+      safeUrl.includes("drive.google.com/thumbnail") ||
+      safeUrl.includes("lh3.googleusercontent.com/");
+
+    if (isDirectImage) {
+      const img = document.createElement("img");
+      img.src = safeUrl;
+      img.alt = title || "Pratonton Gambar";
+      img.referrerPolicy = "no-referrer";
+      img.style.cssText = "max-width:100%;max-height:100%;object-fit:contain;display:block;";
+      body.appendChild(img);
+    } else {
+      let embedUrl = safeUrl;
+      const idMatch = safeUrl.match(/[-\w]{25,}/);
+      if (idMatch) {
+        const fid = idMatch[0];
+        if (safeUrl.includes("docs.google.com/document")) {
+          embedUrl = `https://docs.google.com/document/d/${fid}/preview`;
+        } else if (safeUrl.includes("docs.google.com/spreadsheets")) {
+          embedUrl = `https://docs.google.com/spreadsheets/d/${fid}/preview`;
+        } else if (safeUrl.includes("docs.google.com/presentation")) {
+          embedUrl = `https://docs.google.com/presentation/d/${fid}/preview`;
+        } else if (safeUrl.includes("drive.google.com")) {
+          embedUrl = `https://drive.google.com/file/d/${fid}/preview`;
+        }
+      }
+
+      const iframe = document.createElement("iframe");
+      iframe.src = embedUrl;
+      iframe.style.cssText = "width:100%;height:100%;border:none;background:#ffffff;";
+      iframe.setAttribute("allow", "autoplay");
+      body.appendChild(iframe);
+    }
+
+    modal.style.display = "flex";
   }
 };
 
