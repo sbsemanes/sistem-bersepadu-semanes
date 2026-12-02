@@ -410,6 +410,43 @@
       margin-bottom: 26px;
       box-shadow: 0 0 20px rgba(56, 189, 248, 0.14);
     }
+    .pengumuman-admin-card {
+      background: var(--card-bg);
+      border: 1.5px solid var(--neon-amber);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 26px;
+      box-shadow: 0 0 20px rgba(245, 158, 11, 0.14);
+    }
+    .data-teras-card {
+      background: var(--card-bg);
+      border: 1.5px solid #a855f7;
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 26px;
+      box-shadow: 0 0 20px rgba(168, 85, 247, 0.14);
+    }
+    .teras-tab-btn {
+      padding: 9px 15px;
+      border-radius: 10px;
+      border: 1px solid var(--border-soft);
+      background: #0f172a;
+      color: var(--text-muted);
+      font-weight: 700;
+      font-size: 0.83rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: all 0.2s ease;
+    }
+    .teras-tab-btn:hover { border-color: #a855f7; color: #ffffff; }
+    .teras-tab-btn.active {
+      background: #a855f7;
+      color: #ffffff;
+      border-color: #a855f7;
+      box-shadow: 0 0 14px rgba(168, 85, 247, 0.4);
+    }
     .db-section-card {
       background: var(--card-bg);
       border: 1px solid var(--border-soft);
@@ -550,6 +587,62 @@
             <tr><td colspan="10" style="text-align:center; padding:24px; color:var(--text-muted);"><i class="fas fa-spinner fa-spin"></i> Memuatkan data murid...</td></tr>
           </tbody>
         </table>
+      </div>
+    </section>
+
+    <!-- SEKSYEN 2B: KOTAK KHAS PENGURUSAN PENGUMUMAN (DB HOMEPAGE) -->
+    <section class="pengumuman-admin-card">
+      <div class="supabase-guru-header">
+        <div>
+          <span class="header-badge" style="background:rgba(245,158,11,0.18); color:#fbbf24; margin-bottom:4px;">
+            <i class="fas fa-bullhorn"></i> DB HOMEPAGE — MAKLUMAN TERKINI
+          </span>
+          <h2 style="font-size:1.15rem; font-weight:800; color:#ffffff;">Pengurusan Pengumuman Sekolah</h2>
+          <p style="font-size:0.8rem; color:var(--text-muted); margin-top:2px;">
+            Kemaskini terus 5 slot pengumuman yang dipaparkan di halaman utama portal guru.
+          </p>
+        </div>
+        <button type="button" id="btnSavePengumuman" class="btn-action-amber" onclick="savePengumumanCard()">
+          <i class="fas fa-save"></i> Simpan Pengumuman
+        </button>
+      </div>
+      <div id="pengumumanCardBody" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:12px;">
+        <div style="color:var(--text-muted); font-size:0.85rem;"><i class="fas fa-spinner fa-spin"></i> Memuatkan pengumuman...</div>
+      </div>
+    </section>
+
+    <!-- SEKSYEN 2C: KOTAK TABLE KHAS DATA TERAS (DATA SEKOLAH, KURIKULUM, HEM, KOKO) -->
+    <section class="data-teras-card">
+      <div class="supabase-guru-header">
+        <div>
+          <span class="header-badge" style="background:rgba(168,85,247,0.18); color:#c084fc; margin-bottom:4px;">
+            <i class="fas fa-sliders-h"></i> TETAPAN RUJUKAN TERAS
+          </span>
+          <h2 style="font-size:1.15rem; font-weight:800; color:#ffffff;">Pengurusan Data Teras (Senarai Dropdown)</h2>
+          <p style="font-size:0.8rem; color:var(--text-muted); margin-top:2px;">
+            Akses pantas untuk mengemaskini senarai kolum bagi Data Sekolah, Data Kurikulum, Data HEM, dan Data KOKO.
+          </p>
+        </div>
+        <input type="text" id="searchTerasInput" class="search-box" style="width:220px; padding:8px 12px;" placeholder="Cari item rujukan..." oninput="renderTerasGrid()">
+      </div>
+
+      <div class="db-tabs-bar" id="terasTabsBar">
+        <button type="button" class="teras-tab-btn active" onclick="selectTerasTab('db_sekolah', 'Data Sekolah', this)">
+          <i class="fas fa-school"></i> Data Sekolah (DB Sekolah)
+        </button>
+        <button type="button" class="teras-tab-btn" onclick="selectTerasTab('kurikulum', 'Data Kurikulum', this)">
+          <i class="fas fa-book-open"></i> Data Kurikulum (DB Kurikulum)
+        </button>
+        <button type="button" class="teras-tab-btn" onclick="selectTerasTab('hem', 'Data HEM', this)">
+          <i class="fas fa-hands-helping"></i> Data HEM (DB Hal Ehwal Murid)
+        </button>
+        <button type="button" class="teras-tab-btn" onclick="selectTerasTab('kokurikulum', 'Data KOKO', this)">
+          <i class="fas fa-trophy"></i> Data KOKO (DB Kokurikulum)
+        </button>
+      </div>
+
+      <div id="terasGridContainer" class="columns-grid-container">
+        <div style="color:var(--text-muted); padding:20px;"><i class="fas fa-spinner fa-spin"></i> Memuatkan data teras...</div>
       </div>
     </section>
 
@@ -975,8 +1068,242 @@
       document.getElementById('adminName').innerText = `${activeUser.nama} (Admin)`;
       fetchGuruSupa();
       fetchMuridCardData();
+      fetchPengumumanCard();
+      fetchTerasData();
       fetchCurrentSheetData();
     });
+
+    // ========================================================
+    // PENGURUSAN PENGUMUMAN TERKINI (DB HOMEPAGE)
+    // ========================================================
+    let pengumumanHeaders = [];
+    let pengumumanHasRow2 = false;
+
+    async function fetchPengumumanCard() {
+      const box = document.getElementById('pengumumanCardBody');
+      try {
+        const res = await fetch(APPS_SCRIPT_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(SemanesSecurity.withAuthPayload({
+            action: 'admin_get_sheet_data',
+            dbKey: 'homepage',
+            sheetName: 'Pengumuman'
+          }))
+        });
+        const data = await res.json();
+        if (data.success) {
+          pengumumanHeaders = (data.headers && data.headers.length > 0)
+            ? data.headers
+            : ['Pengumuman 1', 'Pengumuman 2', 'Pengumuman 3', 'Pengumuman 4', 'Pengumuman 5'];
+          const row2 = (data.rows && data.rows.length > 0) ? data.rows[0].values : [];
+          pengumumanHasRow2 = !!(data.rows && data.rows.length > 0);
+          box.innerHTML = '';
+          pengumumanHeaders.forEach((h, idx) => {
+            const val = row2[idx] !== undefined ? row2[idx] : '';
+            const div = document.createElement('div');
+            div.className = 'form-group';
+            div.style.marginBottom = '0';
+            div.innerHTML = `
+              <label class="form-label" style="color:#fbbf24;">${esc(h || `Pengumuman ${idx + 1}`)}</label>
+              <input type="text" class="form-control pengumuman-slot-input" data-idx="${idx}" value="${esc(val)}" placeholder="Masukkan makluman...">
+            `;
+            box.appendChild(div);
+          });
+        } else {
+          box.innerHTML = `<div style="color:#ef4444;">${esc(data.message || 'Gagal memuatkan pengumuman.')}</div>`;
+        }
+      } catch (err) {
+        box.innerHTML = `<div style="color:#ef4444;">Ralat: ${esc(err.message || err)}</div>`;
+      }
+    }
+
+    async function savePengumumanCard() {
+      const btn = document.getElementById('btnSavePengumuman');
+      const inputs = document.querySelectorAll('.pengumuman-slot-input');
+      const rowData = Array.from(inputs).map(i => i.value.trim());
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Menyimpan...';
+      try {
+        const res = await fetch(APPS_SCRIPT_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(SemanesSecurity.withAuthPayload({
+            action: pengumumanHasRow2 ? 'admin_update_row' : 'admin_add_row',
+            dbKey: 'homepage',
+            sheetName: 'Pengumuman',
+            rowIndex: 2,
+            rowData: rowData
+          }))
+        });
+        const result = await res.json();
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-save"></i> Simpan Pengumuman';
+        if (result.success) {
+          pengumumanHasRow2 = true;
+          showToast('Pengumuman terkini berjaya dikemas kini!');
+        } else {
+          showToast('Ralat: ' + (result.message || 'Gagal menyimpan.'), true);
+        }
+      } catch (err) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-save"></i> Simpan Pengumuman';
+        showToast('Ralat sambungan: ' + err.toString(), true);
+      }
+    }
+
+    // ========================================================
+    // PENGURUSAN DATA TERAS (DATA SEKOLAH, KURIKULUM, HEM, KOKO)
+    // ========================================================
+    let activeTerasDb = 'db_sekolah';
+    let activeTerasSheet = 'Data Sekolah';
+    let terasColMap = {};
+
+    function selectTerasTab(dbKey, sheetName, btn) {
+      activeTerasDb = dbKey;
+      activeTerasSheet = sheetName;
+      document.querySelectorAll('#terasTabsBar .teras-tab-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      document.getElementById('searchTerasInput').value = '';
+      fetchTerasData();
+    }
+
+    async function fetchTerasData() {
+      const container = document.getElementById('terasGridContainer');
+      container.innerHTML = '<div style="color:#94a3b8; padding:20px;"><i class="fas fa-spinner fa-spin"></i> Memuatkan ' + esc(activeTerasSheet) + '...</div>';
+      try {
+        const res = await fetch(APPS_SCRIPT_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(SemanesSecurity.withAuthPayload({
+            action: 'admin_get_sheet_data',
+            dbKey: activeTerasDb,
+            sheetName: activeTerasSheet
+          }))
+        });
+        const data = await res.json();
+        if (data.success) {
+          terasColMap = {};
+          (data.headers || []).forEach((h, colIdx) => {
+            terasColMap[colIdx] = { header: h || `Kolum ${colIdx + 1}`, items: [] };
+          });
+          (data.rows || []).forEach(r => {
+            (data.headers || []).forEach((h, colIdx) => {
+              const val = r.values[colIdx];
+              if (val !== undefined && val !== null && val.toString().trim() !== '') {
+                terasColMap[colIdx].items.push(val.toString().trim());
+              }
+            });
+          });
+          renderTerasGrid();
+        } else {
+          container.innerHTML = `<div style="color:#ef4444; padding:20px;">${esc(data.message || 'Gagal memuatkan data.')}</div>`;
+        }
+      } catch (err) {
+        container.innerHTML = `<div style="color:#ef4444; padding:20px;">Ralat: ${esc(err.message || err)}</div>`;
+      }
+    }
+
+    function renderTerasGrid() {
+      const container = document.getElementById('terasGridContainer');
+      const filterText = (document.getElementById('searchTerasInput').value || '').trim().toLowerCase();
+      container.innerHTML = '';
+      const colKeys = Object.keys(terasColMap);
+      if (colKeys.length === 0) {
+        container.innerHTML = '<div style="color:#94a3b8; padding:20px;">Helaian ini tiada sebarang kolum.</div>';
+        return;
+      }
+      colKeys.forEach(colIdx => {
+        const col = terasColMap[colIdx];
+        const card = document.createElement('div');
+        card.className = 'column-card';
+        const displayItems = col.items
+          .map((item, realIdx) => ({ item, realIdx }))
+          .filter(obj => !filterText || obj.item.toLowerCase().includes(filterText));
+
+        let itemsHtml = '';
+        if (displayItems.length === 0) {
+          itemsHtml = '<div style="color:#64748b; font-size:0.8rem; text-align:center; padding:15px;">Tiada item.</div>';
+        } else {
+          displayItems.forEach(({ item, realIdx }) => {
+            itemsHtml += `
+              <div class="column-item-row">
+                <span class="column-item-text">${esc(item)}</span>
+                <div style="white-space:nowrap;">
+                  <button type="button" class="btn-table-edit" onclick="openTerasItemEdit(${Number(colIdx)}, ${Number(realIdx)})"><i class="fas fa-edit"></i></button>
+                  <button type="button" class="btn-table-delete" onclick="handleDeleteTerasItem(${Number(colIdx)}, ${Number(realIdx)})"><i class="fas fa-trash"></i></button>
+                </div>
+              </div>
+            `;
+          });
+        }
+        card.innerHTML = `
+          <div class="column-card-header">
+            <span class="column-title" title="${esc(col.header)}">${esc(col.header)}</span>
+            <span style="font-size:0.75rem; background:#1e293b; padding:2px 8px; border-radius:10px; color:var(--text-muted);">${col.items.length} item</span>
+          </div>
+          <div class="column-items-list">${itemsHtml}</div>
+          <div class="column-add-box">
+            <input type="text" id="addTerasInput_${Number(colIdx)}" class="input-col-add" placeholder="Tambah nilai baharu...">
+            <button type="button" class="btn-col-add" onclick="handleAddTerasItem(${Number(colIdx)})"><i class="fas fa-plus"></i></button>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    async function handleAddTerasItem(colIdx) {
+      const input = document.getElementById(`addTerasInput_${colIdx}`);
+      const val = input.value.trim();
+      if (!val) { showToast('Sila masukkan nilai item.', true); return; }
+      terasColMap[colIdx].items.push(val);
+      input.value = '';
+      renderTerasGrid();
+      await syncTerasColToBackend(colIdx);
+    }
+
+    function openTerasItemEdit(colIdx, itemIdx) {
+      const currentVal = terasColMap[colIdx].items[itemIdx];
+      const newVal = prompt(`Edit nilai dalam "${terasColMap[colIdx].header}":`, currentVal);
+      if (newVal === null) return;
+      const trimmed = newVal.trim();
+      if (!trimmed) return;
+      terasColMap[colIdx].items[itemIdx] = trimmed;
+      renderTerasGrid();
+      syncTerasColToBackend(colIdx);
+    }
+
+    async function handleDeleteTerasItem(colIdx, itemIdx) {
+      const itemNama = terasColMap[colIdx].items[itemIdx];
+      if (!confirm(`Padam "${itemNama}" dari ${terasColMap[colIdx].header}?`)) return;
+      terasColMap[colIdx].items.splice(itemIdx, 1);
+      renderTerasGrid();
+      await syncTerasColToBackend(colIdx);
+    }
+
+    async function syncTerasColToBackend(colIdx) {
+      try {
+        const res = await fetch(APPS_SCRIPT_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(SemanesSecurity.withAuthPayload({
+            action: 'admin_update_column_items',
+            dbKey: activeTerasDb,
+            sheetName: activeTerasSheet,
+            colIndex: parseInt(colIdx, 10) + 1,
+            items: terasColMap[colIdx].items
+          }))
+        });
+        const result = await res.json();
+        if (result.success) {
+          showToast(`Kolum "${terasColMap[colIdx].header}" berjaya dikemas kini!`);
+        } else {
+          showToast('Ralat kemaskini: ' + result.message, true);
+        }
+      } catch (err) {
+        showToast('Ralat sambungan pelayan: ' + err.toString(), true);
+      }
+    }
 
     function selectDbTab(dbKey, btn) {
       document.getElementById('dbSelector').value = dbKey;
