@@ -552,7 +552,10 @@
 
           <div class="filter-wrapper" style="margin-bottom:14px;">
             <select id="filterBertugasSesi" class="filter-select" onchange="filterBertugasTable()">
-              <option value="">Semua Sesi</option>
+              <option value="">Semua Sesi Persekolahan</option>
+            </select>
+            <select id="filterBertugasSesiPagiPetang" class="filter-select" onchange="filterBertugasTable()">
+              <option value="">Semua Sesi (Pagi/Petang)</option>
             </select>
             <select id="filterBertugasMinggu" class="filter-select" onchange="filterBertugasTable()">
               <option value="">Semua Minggu</option>
@@ -593,6 +596,12 @@
           </div>
 
           <div class="filter-wrapper" style="margin-bottom:14px;">
+            <select id="filterJadualSesiPersekolahan" class="filter-select" onchange="filterJadualTable()">
+              <option value="">Semua Sesi Persekolahan</option>
+            </select>
+            <select id="filterJadualSesi" class="filter-select" onchange="filterJadualTable()">
+              <option value="">Semua Sesi (Pagi/Petang)</option>
+            </select>
             <select id="filterJadualMinggu" class="filter-select" onchange="filterJadualTable()">
               <option value="">Semua Minggu</option>
             </select>
@@ -941,7 +950,7 @@
       <form id="formPengawas" onsubmit="handlePengawasSubmit(event)">
         <div class="form-grid">
           <div class="form-group full-width">
-            <label class="form-label">Pilihan Jawatan (Data Sekolah) *</label>
+            <label class="form-label">Pilihan Jawatan *</label>
             <select id="pgJawatan" class="form-control" required></select>
           </div>
 
@@ -970,7 +979,7 @@
   <div class="modal-overlay" id="modalPickerPengawas" style="z-index: 1060;">
     <div class="modal-box" style="max-width:620px;">
       <div class="modal-header">
-        <div class="modal-title"><i class="fas fa-users" style="color:var(--neon-red); margin-right:8px;"></i>Pilih Murid (DB Sekolah)</div>
+        <div class="modal-title"><i class="fas fa-users" style="color:var(--neon-red); margin-right:8px;"></i>Pilih Murid</div>
         <button class="close-modal-btn" onclick="closeModal('modalPickerPengawas')">×</button>
       </div>
 
@@ -1255,7 +1264,7 @@
           <!-- RUANG PILIH BEBERAPA ORANG MURID -->
           <div class="form-group full-width">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-              <label class="form-label">Murid Terlibat (Pilih dari DB Sekolah) *</label>
+              <label class="form-label">Murid Terlibat *</label>
               <button type="button" class="btn-action-red" onclick="openPilihMuridModal()" style="padding:6px 14px; font-size:0.8rem;">
                 <i class="fas fa-user-plus"></i> Pilih / Tambah Murid
               </button>
@@ -1300,7 +1309,7 @@
   <div class="modal-overlay" id="modalPilihMurid" style="z-index: 1050;">
     <div class="modal-box" style="max-width:560px;">
       <div class="modal-header">
-        <div class="modal-title"><i class="fas fa-users" style="color:var(--neon-red); margin-right:8px;"></i>Pilih Murid (DB Sekolah)</div>
+        <div class="modal-title"><i class="fas fa-users" style="color:var(--neon-red); margin-right:8px;"></i>Pilih Murid</div>
         <button class="close-modal-btn" onclick="closeModal('modalPilihMurid')">×</button>
       </div>
 
@@ -2068,10 +2077,13 @@
       updateDynamicDropdown('filterOprSesi', data.opr, 'sesi', 'Semua Sesi');
       updateDynamicDropdown('filterOprUnit', data.opr, 'unit', 'Semua Unit HEM');
 
-      updateDynamicDropdown('filterBertugasSesi', data.laporanBertugas, 'sesiPersekolahan', 'Semua Sesi');
+      updateDynamicDropdown('filterBertugasSesi', data.laporanBertugas, 'sesiPersekolahan', 'Semua Sesi Persekolahan');
+      updateDynamicDropdown('filterBertugasSesiPagiPetang', data.laporanBertugas, 'sesi', 'Semua Sesi (Pagi/Petang)');
       updateDynamicDropdown('filterBertugasMinggu', data.laporanBertugas, 'minggu', 'Semua Minggu');
 
       updateDynamicDropdown('filterUnitSelect', data.laporanUnit, 'unit', 'Semua Unit HEM');
+      updateDynamicDropdown('filterJadualSesiPersekolahan', data.jadualBertugas, 'sesiPersekolahan', 'Semua Sesi Persekolahan');
+      updateDynamicDropdown('filterJadualSesi', data.jadualBertugas, 'sesi', 'Semua Sesi (Pagi/Petang)');
       updateDynamicDropdown('filterJadualMinggu', data.jadualBertugas, 'minggu', 'Semua Minggu');
 
       // 4. Dropdowns Borang
@@ -2405,9 +2417,11 @@
 
     function filterBertugasTable() {
       const sSesi = document.getElementById('filterBertugasSesi').value;
+      const sSesiPP = document.getElementById('filterBertugasSesiPagiPetang').value;
       const sMinggu = document.getElementById('filterBertugasMinggu').value;
-      let filtered = globalHemData.laporanBertugas;
+      let filtered = globalHemData.laporanBertugas || [];
       if (sSesi) filtered = filtered.filter(r => r.sesiPersekolahan == sSesi);
+      if (sSesiPP) filtered = filtered.filter(r => String(r.sesi || '').toLowerCase() === String(sSesiPP).toLowerCase());
       if (sMinggu) filtered = filtered.filter(r => r.minggu == sMinggu);
       renderBertugasTable(filtered);
     }
@@ -2470,8 +2484,12 @@
     }
 
     function filterJadualTable() {
+      const sSesiSek = document.getElementById('filterJadualSesiPersekolahan').value;
+      const sSesiPP = document.getElementById('filterJadualSesi').value;
       const sMinggu = document.getElementById('filterJadualMinggu').value;
-      let filtered = globalHemData.jadualBertugas;
+      let filtered = globalHemData.jadualBertugas || [];
+      if (sSesiSek) filtered = filtered.filter(r => r.sesiPersekolahan == sSesiSek);
+      if (sSesiPP) filtered = filtered.filter(r => String(r.sesi || '').toLowerCase() === String(sSesiPP).toLowerCase());
       if (sMinggu) filtered = filtered.filter(r => r.minggu == sMinggu);
       renderJadualTable(filtered);
     }
