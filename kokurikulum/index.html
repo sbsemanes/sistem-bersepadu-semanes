@@ -573,9 +573,14 @@
               <h3 style="font-size:1.1rem; font-weight:800;">Rekod Laporan Mingguan Perjumpaan</h3>
               <p style="font-size:0.82rem; color:var(--text-muted);">Tapis bertingkat mengikut Sesi, Kategori, atau Unit.</p>
             </div>
-            <button class="btn-action-purple" onclick="openModal('modalMingguan')">
-              <i class="fas fa-edit"></i> Isi Laporan Mingguan
-            </button>
+            <div style="display:flex; flex-direction:column; align-items:flex-end; gap:8px;">
+              <button class="btn-action-purple" onclick="openModal('modalMingguan')">
+                <i class="fas fa-edit"></i> Isi Laporan Mingguan
+              </button>
+              <div id="mingguanCountBadge" style="display:inline-flex; align-items:center; gap:6px; padding:6px 14px; border-radius:10px; background:#f3e8ff; color:#7e22ce; border:1px solid #d8b4fe; font-size:0.82rem; font-weight:800;">
+                <i class="fas fa-clipboard-check"></i> Jumlah Rekod: <span id="mingguanCountValue">0</span> Laporan
+              </div>
+            </div>
           </div>
 
           <div class="filter-wrapper" style="margin-bottom:14px;">
@@ -1136,7 +1141,7 @@
           <select id="gaSesi" class="form-control" required></select>
         </div>
         <div class="form-group" style="margin-bottom:12px;">
-          <label class="form-label">Nama Guru (Dari DB Sekolah) *</label>
+          <label class="form-label">Nama Guru *</label>
           <select id="gaNamaGuru" class="form-control" required></select>
         </div>
         <div class="form-group" style="margin-bottom:12px;">
@@ -1283,7 +1288,7 @@
 
           <div class="form-group full-width">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-              <label class="form-label">Pilih Peserta Murid (DB Sekolah) *</label>
+              <label class="form-label">Pilih Peserta Murid *</label>
               <button type="button" class="btn-download-csv" onclick="openModalPilihPeserta()">
                 <i class="fas fa-user-plus"></i> Carian & Pilih Murid
               </button>
@@ -1343,7 +1348,7 @@
 
         <div class="form-group" style="margin-bottom:14px;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-            <label class="form-label">Pilih Murid (DB Sekolah) *</label>
+            <label class="form-label">Pilih Murid *</label>
             <button type="button" class="btn-download-csv" onclick="openModalPilihMuridJw()">
               <i class="fas fa-search"></i> Carian Murid
             </button>
@@ -2273,6 +2278,8 @@
     }
 
     function renderMingguanTable(list) {
+      const countEl = document.getElementById('mingguanCountValue');
+      if (countEl) countEl.innerText = list ? list.length : 0;
       const tb = document.getElementById('mingguanTableBody');
       tb.innerHTML = '';
       if (!list || list.length === 0) {
@@ -2280,13 +2287,17 @@
         return;
       }
       list.forEach(item => {
+        const rawKehadiran = (item.kehadiran !== undefined && item.kehadiran !== null) ? String(item.kehadiran).trim() : '';
+        const displayKehadiran = rawKehadiran && rawKehadiran !== '-'
+          ? (rawKehadiran.includes('%') ? rawKehadiran : `${rawKehadiran}%`)
+          : '-';
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td>${esc(item.tarikh)}</td>
           <td>Ke-${esc(item.perjumpaan)}</td>
           <td><span style="font-weight:700; color:var(--neon-dark);">${esc(item.unit)}</span></td>
           <td style="font-weight:600;">${esc(item.tajuk)}</td>
-          <td><span style="font-weight:700; color:#059669;">${esc(item.kehadiran)}</span></td>
+          <td><span style="font-weight:700; color:#059669;">${esc(displayKehadiran)}</span></td>
           <td>${esc(item.disediakanOleh)}</td>
           <td style="text-align:center;">
             <button class="btn-link-file" onclick="viewMingguanDetails(${Number(item.id)})"><i class="fas fa-eye"></i> Buka / Print</button>
