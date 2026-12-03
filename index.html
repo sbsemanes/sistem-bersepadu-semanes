@@ -486,6 +486,29 @@
     </div>
   </div>
 
+  <!-- MODAL PENGESAHAN TEMPAHAN ADMIN (SAHKAN / BATALKAN + CATATAN) -->
+  <div class="modal-overlay" id="adminTempahanModal">
+    <div class="modal-box" style="max-width:440px;">
+      <div class="modal-header">
+        <div class="modal-title" id="atmTitle"><i class="fas fa-clipboard-check" style="color:var(--neon-accent);"></i> Pengesahan Tempahan</div>
+        <button class="close-modal-btn" onclick="closeAdminTempahanModal()">×</button>
+      </div>
+      <form id="adminTempahanForm" onsubmit="handleAdminTempahanSubmit(event)">
+        <input type="hidden" id="atmRowIndex">
+        <input type="hidden" id="atmStatusAction">
+        <div id="atmSummary" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px; font-size:0.83rem; color:#334155; margin-bottom:14px;"></div>
+        <div class="form-group">
+          <label class="form-label" id="atmCatatanLabel">Catatan Admin</label>
+          <textarea id="atmCatatanInput" class="form-control" rows="3" placeholder="Masukkan catatan (wajib jika dibatalkan)..."></textarea>
+        </div>
+        <div class="form-actions" style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
+          <button type="button" class="btn-secondary" onclick="closeAdminTempahanModal()">Tutup</button>
+          <button type="submit" id="btnSubmitAtm" class="btn-submit">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div id="toastNotification" class="toast-msg"></div>
 
   <script>
@@ -732,6 +755,7 @@
       const newEnd = padTime(masaKeluar);
 
       const bertindih = allTempahanData.find(function(item) {
+        if ((item.status || "").trim().toLowerCase() === "dibatalkan") return false;
         const itemRoom = (item.bilikKhas || "").trim().toLowerCase();
         const itemDate = (item.tarikh || "").trim();
         const itemStart = padTime(item.masaMasuk);
@@ -744,7 +768,8 @@
       });
 
       if (bertindih) {
-        showToast("Waktu bertindih! " + bilikKhas + " telah ditempah oleh " + (bertindih.namaGuru || "guru lain") + " (" + bertindih.masaMasuk + " - " + bertindih.masaKeluar + ").", true);
+        const stLabel = bertindih.status || "Menunggu Pengesahan";
+        showToast(`Waktu bertindih! ${bilikKhas} telah ditempah oleh ${bertindih.namaGuru || "guru lain"} (${bertindih.masaMasuk} - ${bertindih.masaKeluar}) [${stLabel}].`, true);
         return;
       }
 
@@ -815,7 +840,7 @@
         if (dayKey === todayKey) dayEl.classList.add('today');
         if (dayKey === selectedDateStr) dayEl.classList.add('active');
 
-        const hasBooking = allTempahanData.some(b => b.tarikh === dayKey);
+        const hasBooking = allTempahanData.some(b => b.tarikh === dayKey && (b.status || '').trim().toLowerCase() !== 'dibatalkan');
         if (hasBooking) dayEl.classList.add('has-booking');
 
         dayEl.addEventListener('click', () => {
@@ -833,6 +858,135 @@
     function prevMonth() { currentCalDate.setMonth(currentCalDate.getMonth() - 1); renderCalendar(); }
     function nextMonth() { currentCalDate.setMonth(currentCalDate.getMonth() + 1); renderCalendar(); }
 
+    function canAdminActOnBooking(item) {
+      if (!item || !item.tarikh || !item.masaMasuk) return false;
+      const partsD = String(item.tarikh).trim().split('-');
+      const partsT = String(item.masaMasuk).trim().split(':');
+      if (partsD.length !== 3 || partsT.length < 2) return false;
+      const startDt = new Date(
+        parseInt(partsD[0], 10),
+        parseInt(partsD[1], 10) - 1,
+        parseInt(partsD[2], 10),
+        parseInt(partsT[0], 10),
+        parseInt(partsT[1], 10),
+        0
+      );
+      if (isNaN(startDt.getTime())) return false;
+      return Date.now() <= (startDt.getTime() - 5 * 60 * 1000);
+    }
+
+    function openAdminTempahanModal(item, statusAction) {
+      document.getElementById('atmRowIndex').value = item.rowIndex || '';
+      document.getElementById('atmStatusAction').value = statusAction;
+      document.getElementById('atmCatatanInput').value = item.catatan || '';
+      const isBatal = statusAction === 'Dibatalkan';
+      document.getElementById('atmTitle').innerHTML = isBatal
+        ? '<i class="fas fa-times-circle" style="color:#ef4444;"></i> Batalkan Tempahan'
+        : '<i class="fas fa-check-circle" style="color:#10b981;"></i> Sahkan Tempahan';
+      document.getElementById('atmCatatanLabel').innerText = isBatal
+        ? 'Catatan Pembatalan (Wajib) *'
+        : 'Catatan Admin (Pilihan)';
+      document.getElementById('atmCatatanInput').required = isBatal;
+      const btn = document.getElementById('btnSubmitAtm');
+      btn.style.background = isBatal ? '#ef4444' : '#10b981';
+      btn.innerHTML = isBatal
+        ? '<i class="fas fa-times"></i> Batalkan Tempahan'
+        : '<i class="fas fa-check"></i> Sahkan Tempahan';
+      document.getElementById('atmSummary').innerHTML = `
+        <b>${esc(item.bilikKhas || 'Bilik Khas')}</b> &bull; ${esc(item.tarikh)} (${esc(item.masaMasuk)} - ${esc(item.masaKeluar)})<br>
+        Guru: <b>${esc(item.namaGuru)}</b> &bull; Tujuan: ${esc(item.tujuan || '-')}
+      `;
+      document.getElementById('adminTempahanModal').style.display = 'flex';
+    }
+
+    function closeAdminTempahanModal() {
+      document.getElementById('adminTempahanModal').style.display = 'none';
+      document.getElementById('adminTempahanForm').reset();
+    }
+
+    async function handleAdminTempahanSubmit(e) {
+      e.preventDefault();
+      const rowIndex = parseInt(document.getElementById('atmRowIndex').value, 10);
+      const status = document.getElementById('atmStatusAction').value;
+      const catatan = document.getElementById('atmCatatanInput').value.trim();
+      if (status === 'Dibatalkan' && !catatan) {
+        showToast('Sila masukkan catatan sebab pembatalan.', true);
+        return;
+      }
+      const btn = document.getElementById('btnSubmitAtm');
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Memproses...';
+      try {
+        const res = await fetch(APPS_SCRIPT_URL, {
+          method: 'POST',
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(SemanesSecurity.withAuthPayload({
+            action: "tempahan_admin_tindakan",
+            rowIndex: rowIndex,
+            status: status,
+            catatan: catatan
+          }))
+        });
+        const result = await res.json();
+        btn.disabled = false;
+        if (result.success) {
+          showToast(result.message || `Tempahan berjaya ${status.toLowerCase()}!`);
+          closeAdminTempahanModal();
+          fetchAllData();
+        } else {
+          showToast(result.message || 'Gagal mengemaskini status tempahan.', true);
+        }
+      } catch (err) {
+        btn.disabled = false;
+        showToast('Ralat sambungan: ' + err.toString(), true);
+      }
+    }
+
+    async function handleGuruCancelBooking(rowIndex) {
+      if (!confirm('Adakah anda pasti ingin membatalkan tempahan anda sendiri? Slot ini akan dibuka semula untuk guru lain.')) return;
+      try {
+        const res = await fetch(APPS_SCRIPT_URL, {
+          method: 'POST',
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(SemanesSecurity.withAuthPayload({
+            action: "tempahan_guru_batal",
+            rowIndex: rowIndex
+          }))
+        });
+        const result = await res.json();
+        if (result.success) {
+          showToast(result.message || 'Tempahan anda telah dibatalkan.');
+          fetchAllData();
+        } else {
+          showToast(result.message || 'Gagal membatalkan tempahan.', true);
+        }
+      } catch (err) {
+        showToast('Ralat sambungan: ' + err.toString(), true);
+      }
+    }
+
+    async function handleGuruTerimaBooking(rowIndex) {
+      try {
+        const res = await fetch(APPS_SCRIPT_URL, {
+          method: 'POST',
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(SemanesSecurity.withAuthPayload({
+            action: "tempahan_guru_terima",
+            rowIndex: rowIndex
+          }))
+        });
+        const result = await res.json();
+        if (result.success) {
+          showToast(result.message || 'Kehadiran masuk bilik khas telah disahkan!');
+          fetchAllData();
+        } else {
+          showToast(result.message || 'Gagal mengesahkan penerimaan.', true);
+        }
+      } catch (err) {
+        showToast('Ralat sambungan: ' + err.toString(), true);
+      }
+    }
+
     function filterBookingsByDate(dateStr) {
       const container = document.getElementById('bookingCardsContainer');
       container.innerHTML = '';
@@ -847,24 +1001,119 @@
         return;
       }
 
+      const isAdminUser = (perananGuru || '').toLowerCase() === 'admin';
+      const currentGuruLower = (namaGuru || '').trim().toLowerCase();
+
       matched.forEach(item => {
+        const statusRaw = (item.status || 'Menunggu Pengesahan').trim();
+        const statusLower = statusRaw.toLowerCase();
+        const isCancelled = statusLower === 'dibatalkan';
+        const isConfirmed = statusLower === 'disahkan';
+        const isAccepted = !!(item.terima && String(item.terima).trim() !== '');
+        const isOwner = (item.namaGuru || '').trim().toLowerCase() === currentGuruLower;
+        const adminCanAct = isAdminUser && !isCancelled && !isAccepted && canAdminActOnBooking(item);
+
+        let badgeStyle = 'background:#fef3c7; color:#b45309; border:1px solid #fde68a;';
+        let statusIcon = 'fas fa-hourglass-half';
+        if (isConfirmed) {
+          badgeStyle = 'background:#dcfce7; color:#15803d; border:1px solid #bbf7d0;';
+          statusIcon = 'fas fa-check-circle';
+        } else if (isCancelled) {
+          badgeStyle = 'background:#fee2e2; color:#b91c1c; border:1px solid #fecaca;';
+          statusIcon = 'fas fa-times-circle';
+        }
+
+        const terimaBadge = isAccepted
+          ? `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:700;background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;"><i class="fas fa-door-open"></i> Masuk / Diterima</span>`
+          : '';
+
+        const catatanHtml = item.catatan
+          ? `<div style="margin-top:6px;padding:6px 10px;border-radius:8px;font-size:0.78rem;background:${isCancelled ? '#fef2f2' : '#f8fafc'};color:${isCancelled ? '#991b1b' : '#475569'};border-left:3px solid ${isCancelled ? '#ef4444' : '#94a3b8'};"><b>Catatan:</b> ${esc(item.catatan)}</div>`
+          : '';
+
         const card = document.createElement('div');
         card.className = 'booking-item-card';
+        card.style.flexDirection = 'column';
+        card.style.alignItems = 'stretch';
+        card.style.gap = '8px';
+        if (isCancelled) card.style.opacity = '0.8';
+
         card.innerHTML = `
-          <div>
-            <span class="booking-room-badge">${esc(item.bilikKhas || 'Bilik Khas')}</span>
-            <div style="font-weight:700; font-size:0.92rem; color:#0f172a;">${esc(item.tujuan || 'Aktiviti Sekolah')}</div>
-            <div class="booking-meta">
-              <i class="fas fa-chalkboard-teacher"></i> ${esc(item.namaGuru)} 
-              ${item.tahun || item.kelas ? `| <i class="fas fa-users"></i> ${esc(item.tahun)}${esc(item.kelas)}` : ''}
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap;">
+            <div>
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:4px;">
+                <span class="booking-room-badge" style="margin-bottom:0;">${esc(item.bilikKhas || 'Bilik Khas')}</span>
+                <span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:700;${badgeStyle}">
+                  <i class="${statusIcon}"></i> ${esc(statusRaw)}
+                </span>
+                ${terimaBadge}
+              </div>
+              <div style="font-weight:700; font-size:0.92rem; color:#0f172a; ${isCancelled ? 'text-decoration:line-through;' : ''}">${esc(item.tujuan || 'Aktiviti Sekolah')}</div>
+              <div class="booking-meta">
+                <i class="fas fa-chalkboard-teacher"></i> ${esc(item.namaGuru)}
+                ${item.tahun || item.kelas ? `| <i class="fas fa-users"></i> ${esc(item.tahun)}${esc(item.kelas)}` : ''}
+              </div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-weight:700; color:var(--neon-accent); font-size:0.85rem;">
+                <i class="far fa-clock"></i> ${esc(item.masaMasuk)} - ${esc(item.masaKeluar)}
+              </div>
             </div>
           </div>
-          <div style="text-align:right;">
-            <div style="font-weight:700; color:var(--neon-accent); font-size:0.85rem;">
-              <i class="far fa-clock"></i> ${esc(item.masaMasuk)} - ${esc(item.masaKeluar)}
-            </div>
-          </div>
+          ${catatanHtml}
+          <div class="booking-actions-row" style="display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;"></div>
         `;
+
+        const actionsRow = card.querySelector('.booking-actions-row');
+        let hasActions = false;
+
+        if (isAdminUser && !isCancelled && !isAccepted && item.rowIndex) {
+          hasActions = true;
+          if (adminCanAct) {
+            if (!isConfirmed) {
+              const btnSahkan = document.createElement('button');
+              btnSahkan.type = 'button';
+              btnSahkan.style.cssText = 'padding:5px 12px;border-radius:8px;border:none;background:#10b981;color:#fff;font-size:0.78rem;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;';
+              btnSahkan.innerHTML = '<i class="fas fa-check"></i> Sahkan';
+              btnSahkan.addEventListener('click', () => openAdminTempahanModal(item, 'Disahkan'));
+              actionsRow.appendChild(btnSahkan);
+            }
+            const btnBatalAdmin = document.createElement('button');
+            btnBatalAdmin.type = 'button';
+            btnBatalAdmin.style.cssText = 'padding:5px 12px;border-radius:8px;border:none;background:#ef4444;color:#fff;font-size:0.78rem;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;';
+            btnBatalAdmin.innerHTML = '<i class="fas fa-times"></i> Batalkan';
+            btnBatalAdmin.addEventListener('click', () => openAdminTempahanModal(item, 'Dibatalkan'));
+            actionsRow.appendChild(btnBatalAdmin);
+          } else {
+            const lockNote = document.createElement('span');
+            lockNote.style.cssText = 'font-size:0.74rem;color:#94a3b8;font-weight:600;';
+            lockNote.innerHTML = '<i class="fas fa-lock"></i> Tamat masa pengesahan admin (&lt; 5 minit)';
+            actionsRow.appendChild(lockNote);
+          }
+        }
+
+        if (isOwner && item.rowIndex) {
+          if (isConfirmed && !isAccepted) {
+            hasActions = true;
+            const btnTerima = document.createElement('button');
+            btnTerima.type = 'button';
+            btnTerima.style.cssText = 'padding:5px 14px;border-radius:8px;border:none;background:#0284c7;color:#fff;font-size:0.78rem;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;';
+            btnTerima.innerHTML = '<i class="fas fa-check-double"></i> Terima';
+            btnTerima.addEventListener('click', () => handleGuruTerimaBooking(item.rowIndex));
+            actionsRow.appendChild(btnTerima);
+          }
+          if (!isCancelled && !isAccepted) {
+            hasActions = true;
+            const btnBatalGuru = document.createElement('button');
+            btnBatalGuru.type = 'button';
+            btnBatalGuru.style.cssText = 'padding:5px 12px;border-radius:8px;border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;font-size:0.78rem;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;';
+            btnBatalGuru.innerHTML = '<i class="fas fa-ban"></i> Batalkan Tempahan';
+            btnBatalGuru.addEventListener('click', () => handleGuruCancelBooking(item.rowIndex));
+            actionsRow.appendChild(btnBatalGuru);
+          }
+        }
+
+        if (!hasActions) actionsRow.remove();
         container.appendChild(card);
       });
     }
